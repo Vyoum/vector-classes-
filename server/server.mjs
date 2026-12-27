@@ -4,7 +4,7 @@
 //   PORT            default 4173
 //   ALLOWED_ORIGIN  only if the website lives on another address, e.g. https://example.com
 //   TRUST_PROXY     set to 1 behind a host that sets X-Forwarded-For and X-Forwarded-Proto
-//   RETENTION_DAYS  delete enquiries that never became lessons after this many days
+//   RETENTION_DAYS  delete enquiries that never became lessons, and applications not taken further, after this many days
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -63,12 +63,14 @@ export function makeServer({ queue, dist = join(root, 'dist'), deskKey = '', all
           if (req.method === 'OPTIONS') return res.writeHead(204).end();
         }
         if (path === '/api/slots' && req.method === 'GET') return json(200, queue.openSlots(null).map((s) => ({ tutor: s.tutor, starts: s.starts, minutes: s.minutes })));
-        if (path === '/api/requests' && req.method === 'POST') {
+        if (['/api/requests', '/api/partners'].includes(path) && req.method === 'POST') {
+          const partner = path === '/api/partners';
           if (!req.headers['content-type']?.startsWith('application/json')) return json(415, { error: 'Send JSON.' });
-          if (limited('request', ip, 6, 10)) return json(429, { error: 'Too many requests. Try again in a few minutes.' });
+          if (limited(partner ? 'partner' : 'request', ip, partner ? 3 : 6, 10)) return json(429, { error: 'Too many requests. Try again in a few minutes.' });
           let data;
           try { data = JSON.parse(await body(req, 10_000)); } catch (e) { if (e instanceof Refused) throw e; return json(400, { error: 'That entry couldn’t be read.' }); }
-          queue.addRequest(data);
+          if (data?.website) return json(201, { ok: true }); // a hidden box only bots fill in: say yes, keep nothing
+          if (partner) queue.addPartner(data); else queue.addRequest(data);
           return json(201, { ok: true });
         }
         return json(404, { error: 'Not found.' });
@@ -125,6 +127,8 @@ export function makeServer({ queue, dist = join(root, 'dist'), deskKey = '', all
       if (area === 'group') return desk.group(queue, id, tutors, opt);
       if (area === 'seat') return desk.group(queue, queue.seat(id).group_id, tutors, opt);
       if (area === 'session') return desk.group(queue, queue.get('SELECT group_id g FROM sessions WHERE id = ?', id)?.g, tutors, opt);
+      if (area === 'partners') return desk.partners(queue, opt);
+      if (area === 'partner') return desk.partner(queue, id, retentionDays, opt);
       if (area === 'results') return desk.results(queue, opt);
       throw new Refused('That page isn’t here.');
     };
@@ -143,6 +147,11 @@ export function makeServer({ queue, dist = join(root, 'dist'), deskKey = '', all
       slots: { remove: () => queue.removeSlot(id) },
       group: { collect: () => queue.collect(id, when('payBy')[0]), start: () => queue.start(id), cancel: () => { if (!yes('sure')) throw new Refused('Tick the box to cancel.'); queue.cancelGroup(id); } },
       seat: { accept: () => queue.accept(id), paid: () => queue.paid(id), failed: () => queue.paymentFailed(id), promote: () => queue.promote(id), release: () => queue.release(id), refund: () => queue.refund(id), transfer: () => queue.transfer(id, n('group'), { consent: yes('consent') }) },
+      partner: {
+        stage: () => queue.setPartner(id, form.get('stage')),
+        note: () => queue.notePartner(id, form.get('note') ?? ''),
+        forget: () => { if (!yes('sure')) throw new Refused('Tick the box to delete.'); queue.forgetPartner(id); return '/desk/partners'; },
+      },
       session: { replace: () => queue.cancelSession(id, when('starts')[0]), cancel: () => queue.cancelSession(id) },
     };
     try {
@@ -152,7 +161,7 @@ export function makeServer({ queue, dist = join(root, 'dist'), deskKey = '', all
       else if (area === 'groups' && !idText) to = `/desk/group/${queue.addGroup({ topic: form.get('topic')?.trim().slice(0, 80), course: form.get('course'), year: form.get('year'), tutor: tutors.find((t) => t.id === form.get('tutor'))?.id, price: form.get('price')?.trim().slice(0, 80), starts: when('starts') })}`;
       else if (Object.hasOwn(does, area ?? '') && Object.hasOwn(does[area], action ?? '')) to = does[area][action]();
       else throw new Refused('That page isn’t here.');
-      if (typeof to !== 'string') to = { request: `/desk/request/${id}`, slots: '/desk/slots', group: `/desk/group/${id}` }[area] ?? `/desk/group/${area === 'seat' ? queue.seat(id).group_id : queue.get('SELECT group_id g FROM sessions WHERE id = ?', id).g}`;
+      if (typeof to !== 'string') to = { request: `/desk/request/${id}`, partner: `/desk/partner/${id}`, slots: '/desk/slots', group: `/desk/group/${id}` }[area] ?? `/desk/group/${area === 'seat' ? queue.seat(id).group_id : queue.get('SELECT group_id g FROM sessions WHERE id = ?', id).g}`;
       return go(`${to}?saved`);
     } catch (e) {
       if (!(e instanceof Refused) && !/full/.test(e.message)) throw e;
@@ -165,9 +174,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const env = process.env;
   const db = env.QUEUE_DB ?? join(root, 'data', 'queue.db');
   mkdirSync(dirname(db), { recursive: true });
-  const queue = new Queue(db);
+  const queue = new Queue(db, { tutors: facts.tutors });
   const days = Number(env.RETENTION_DAYS) || 0;
-  if (days) { const tidy = () => queue.stale(days).forEach((id) => queue.forget(id)); tidy(); setInterval(tidy, 6 * 36e5).unref(); }
+  if (days) { const tidy = () => { queue.stale(days).forEach((id) => queue.forget(id)); queue.stalePartners(days).forEach((id) => queue.forgetPartner(id)); }; tidy(); setInterval(tidy, 6 * 36e5).unref(); }
   const port = env.PORT ?? 4173;
   makeServer({ queue, deskKey: env.DESK_KEY, allowedOrigin: env.ALLOWED_ORIGIN, trustProxy: env.TRUST_PROXY === '1', retentionDays: days })
     .listen(port, () => console.log(`http://localhost:${port}${env.DESK_KEY ? ', desk at /desk' : ' (desk off: set DESK_KEY)'}`));

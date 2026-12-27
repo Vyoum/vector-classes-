@@ -1,5 +1,6 @@
 // Shared page furniture: escaping, missing facts, working and marks, header, footer.
 import facts from '../site.facts.mjs';
+import { subjects } from '../courses.mjs';
 
 export const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -8,14 +9,31 @@ export const missing = new Map(); // path -> { label, pages }
 let currentPage = '';
 export const setPage = (title) => { currentPage = title; };
 
+/** Mark the numbers in a piece of text, so they roll into place as they come into view. */
+export const nums = (text) => String(text).replace(/\d[\d,.]*\d|\d/g, (n) => `<span class="num">${n}</span>`);
+const rolling = /^(prices|durations)\./;
+
 /** Print a fact from site.facts.mjs, or a quiet TBC while it is still null. */
 export function fact(path, label) {
   const value = path.split('.').reduce((o, k) => o?.[k], facts);
-  if (value !== null && value !== undefined && value !== '') return esc(value);
+  if (value !== null && value !== undefined && value !== '') return rolling.test(path) ? nums(esc(value)) : esc(value);
   if (!missing.has(path)) missing.set(path, { label, pages: new Set() });
   missing.get(path).pages.add(currentPage);
   return `<abbr class="tbc" title="${esc(label)} to be confirmed">TBC</abbr>`;
 }
+
+/** The names of the tutors who take a subject, or TBC until there is one. */
+export function tutorsOf(id) {
+  const names = facts.tutors.filter((t) => t.subjects.includes(id)).map((t) => esc(t.name));
+  if (names.length) return names.join(', ');
+  const label = `${subjects.find((s) => s.id === id).name} tutor`;
+  if (!missing.has(`tutors: ${id}`)) missing.set(`tutors: ${id}`, { label, pages: new Set() });
+  missing.get(`tutors: ${id}`).pages.add(currentPage);
+  return `<abbr class="tbc" title="${label} to be confirmed">TBC</abbr>`;
+}
+
+/** Who takes what, one subject to a line. */
+export const tutorList = () => subjects.map((s) => `${s.name}: ${tutorsOf(s.id)}`).join('<br>');
 
 /* Working and marking. Blue is always the student's pen, red is always the tutor's. */
 export const frac = (top, bottom) => `<span class="fr"><span>${top}</span><span>${bottom}</span></span>`;
@@ -28,10 +46,12 @@ export const aside = (text, id = '') => `<div class="margin"><p class="tutor not
 /** Units in the tutor's hand: that font draws small capitals, so V and W need lifting. */
 export const unit = (u) => u.replace(/[VW]/g, (c) => `<span class="up">${c}</span>`);
 export const work = (lines, hand = 'vic') => `<div class="student ${hand}">${lines.map((l) => `<p>${l}</p>`).join('')}</div>`;
-export const part = (letter, marks, ask, answer, margin = '') => `<div class="part"><b class="no">${letter}</b><div class="ask"><p>${ask}</p>${marks ? `<span class="marks">${marks}</span>` : ''}</div><div class="answer">${answer}</div><div class="margin">${margin}</div></div>`;
+export const part = (letter, marks, ask, answer, margin = '') => `<div class="part"><b class="no">${letter}</b><div class="ask"><p>${ask}</p>${marks ? `<span class="marks">${nums(marks)}</span>` : ''}</div><div class="answer">${answer}</div><div class="margin">${margin}</div></div>`;
+/** A heading that names the subject of the questions under it, the way exams head a section. */
+export const section = (letter, name) => `<h2 class="sec">Section ${letter}: ${name}</h2>`;
 export const example = '<p class="fine">We wrote this example to show how a tutor marks. It isn’t a real student’s work.</p>';
 
-const nav = [['physics', 'Physics'], ['one-to-one', 'One-to-one'], ['small-group', 'Small group'], ['tutors', 'Tutors'], ['how-to-book', 'How to book'], ['login', 'Login']];
+const nav = [['physics', 'Physics'], ['chemistry', 'Chemistry'], ['maths', 'Maths'], ['one-to-one', 'One-to-one'], ['small-group', 'Small group'], ['tutors', 'Tutors'], ['how-to-book', 'How to book'], ['login', 'Login']];
 
 const logo = '<svg viewBox="0 0 30 26" width="30" height="26" aria-hidden="true"><path d="M3 3L13 23L24.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M28.5 .8L26.6 9.6L21 5.7Z" fill="currentColor"/></svg>';
 
@@ -50,7 +70,7 @@ export const footer = () => {
   setPage('Footer');
   return `<footer>
   <p class="end">End of page</p>
-  <nav aria-label="More pages"><a href="vce-physics.html">VCE Physics</a><a href="hsc-physics.html">NSW HSC Physics</a><a href="one-to-one.html">One-to-one</a><a href="small-group.html">Small group</a><a href="tutors.html">Tutors</a><a href="how-to-book.html">How to book</a><a href="login.html">Login</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a></nav>
+  <nav aria-label="More pages"><a href="vce-physics.html">VCE Physics</a><a href="hsc-physics.html">NSW HSC Physics</a><a href="chemistry.html">Chemistry</a><a href="maths.html">Maths</a><a href="one-to-one.html">One-to-one</a><a href="small-group.html">Small group</a><a href="tutors.html">Tutors</a><a href="how-to-book.html">How to book</a><a href="become-a-partner.html">Become a partner</a><a href="login.html">Login</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a></nav>
   <p class="fine">Business name ${fact('business.legalName', 'Business name')}, ABN ${fact('business.abn', 'ABN')}, email ${fact('contact.email', 'Contact email')}. Vector Classes is independent and isn’t endorsed by the VCAA or NESA. VCE is a registered trademark of the VCAA.</p>
 </footer>`;
 };

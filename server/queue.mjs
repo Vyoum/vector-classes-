@@ -2,6 +2,7 @@
 // database's own constraints: one family per slot, five seats per group, nothing
 // confirmed or switched without a person deciding it.
 import { DatabaseSync } from 'node:sqlite';
+import { COURSES, subjects, teaches } from '../courses.mjs';
 import { validZone } from './time.mjs';
 
 export const MIN = 3;
@@ -12,12 +13,14 @@ export const STAGES = ['new', 'confirmed', 'attended', 'paid', 'returned'];
 export class Refused extends Error {}
 const need = (ok, message) => { if (!ok) throw new Refused(message); };
 
-const COURSES = ['VCE Physics', 'NSW HSC Physics', 'Another senior course'];
+export const PARTNER_STAGES = ['new', 'talking', 'accepted', 'declined'];
 const SEATED = `state IN ('held','accepted','paid','payment_failed')`;
+
+const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(v);
 
 /** Check an entry from the public form. Returns only the fields we keep. */
 export function cleanRequest(d) {
-  const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
   const r = {
     kind: d?.kind === 'demo request' ? 'demo' : d?.kind === 'small-group interest' ? 'group' : '',
     who: text(d?.who, 40), name: text(d?.name, 80), email: text(d?.email, 120), course: text(d?.course, 40),
@@ -28,7 +31,7 @@ export function cleanRequest(d) {
   need(r.kind, 'Unknown form.');
   need(['Parent or guardian', 'Student aged 18 or over'].includes(r.who), 'Tell us who is filling this in.');
   need(r.name, 'Enter your name.');
-  need(/^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(r.email), 'Check the email address.');
+  need(isEmail(r.email), 'Check the email address.');
   need(COURSES.includes(r.course), 'Choose the course.');
   need(['Year 11', 'Year 12'].includes(r.year), 'Choose the year level.');
   need(validZone(r.zone), 'Choose where the student will join from.');
@@ -37,8 +40,27 @@ export function cleanRequest(d) {
   return r;
 }
 
+/** The same for a teacher's application. */
+export function cleanPartner(d) {
+  const p = {
+    name: text(d?.name, 80), email: text(d?.email, 120), base: text(d?.base, 80),
+    subjects: subjects.map((s) => s.name).filter((n) => Array.isArray(d?.subjects) && d.subjects.includes(n)),
+    quals: text(d?.quals, 800), taught: text(d?.taught, 800), check: text(d?.check, 20), link: text(d?.link, 200), more: text(d?.more, 800),
+  };
+  need(p.name, 'Enter your name.');
+  need(isEmail(p.email), 'Check the email address.');
+  need(p.subjects.length, 'Tick at least one subject.');
+  need(p.base, 'Tell us where you teach from.');
+  need(p.quals, 'Tell us your qualifications.');
+  need(p.taught, 'Tell us what you’ve taught.');
+  need(['Yes', 'I’ve applied', 'Not yet'].includes(p.check), 'Tell us about your Working with Children Check.');
+  return p;
+}
+
 export class Queue {
-  constructor(path = ':memory:', { now = () => new Date(), holdHours = 48 } = {}) {
+  /** Pass `tutors` (from site.facts.mjs) so nobody is booked with a tutor who doesn't take their subject. */
+  constructor(path = ':memory:', { now = () => new Date(), holdHours = 48, tutors = [] } = {}) {
+    this.tutors = tutors;
     this.now = now;
     this.holdHours = holdHours;
     this.db = new DatabaseSync(path);
@@ -67,6 +89,10 @@ export class Queue {
       CREATE TRIGGER IF NOT EXISTS five_seats_update BEFORE UPDATE OF state ON seats
         WHEN NEW.${SEATED} AND NOT OLD.${SEATED} AND (SELECT COUNT(*) FROM seats WHERE group_id = NEW.group_id AND ${SEATED}) >= ${MAX}
         BEGIN SELECT RAISE(ABORT, 'The group is full.'); END;
+      CREATE TABLE IF NOT EXISTS partners (
+        id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, base TEXT NOT NULL, subjects TEXT NOT NULL,
+        quals TEXT NOT NULL, taught TEXT NOT NULL, wwcc TEXT NOT NULL, link TEXT, more TEXT, note TEXT NOT NULL DEFAULT '',
+        stage TEXT NOT NULL DEFAULT 'new', created TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS log (id INTEGER PRIMARY KEY, at TEXT NOT NULL, about TEXT NOT NULL, what TEXT NOT NULL);`);
   }
 
@@ -128,6 +154,7 @@ export class Queue {
   removeSlot(id) {
     return this.tx(() => { need(this.slot(id).request_id === null, 'A family has that slot. Move or close their request first.'); this.run('DELETE FROM slots WHERE id = ?', id); });
   }
+  takes(tutorId, course) { return teaches(this.tutors.find((t) => t.id === tutorId), course); }
   openSlots(tutor) {
     return this.all('SELECT * FROM slots WHERE request_id IS NULL AND starts > ? AND (? IS NULL OR tutor = ?) ORDER BY starts', this.iso(), tutor ?? null, tutor ?? null);
   }
@@ -147,6 +174,7 @@ export class Queue {
     const s = this.slot(slotId);
     need(s.starts > this.iso(), 'That slot has passed.');
     need(!r.tutor || r.tutor === 'any' || r.tutor === s.tutor, 'That slot is with a different tutor. Ask the family first.');
+    need(this.takes(s.tutor, r.course), 'That tutor doesn’t take this subject.');
     need(this.run('UPDATE slots SET request_id = ? WHERE id = ? AND request_id IS NULL', r.id, slotId).changes === 1, 'Another family has just taken that slot.');
   }
 
@@ -209,6 +237,7 @@ export class Queue {
     return this.tx(() => {
       need(topic && tutor && price, 'Fill in the topic, tutor and price.');
       need(COURSES.includes(course) && ['Year 11', 'Year 12'].includes(year), 'Choose the course and year.');
+      need(this.takes(tutor, course), 'That tutor doesn’t take this subject.');
       need(starts.length === 4 && new Set(starts).size === 4, 'Set all four dates.');
       const id = Number(this.run('INSERT INTO groups (topic, course, year, tutor, price, created) VALUES (?,?,?,?,?,?)', topic, course, year, tutor, price, this.iso()).lastInsertRowid);
       for (const s of [...starts].sort()) {
@@ -369,6 +398,32 @@ export class Queue {
       }
     });
   }
+
+  /* Teachers who've applied to become a partner */
+  addPartner(input) {
+    const p = cleanPartner(input);
+    return this.tx(() => {
+      const id = Number(this.run(`INSERT INTO partners (name, email, base, subjects, quals, taught, wwcc, link, more, created) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+        p.name, p.email, p.base, p.subjects.join(', '), p.quals, p.taught, p.check, p.link, p.more, this.iso()).lastInsertRowid);
+      this.note(`partner:${id}`, 'Application arrived.');
+      return id;
+    });
+  }
+  partners() { return this.all(`SELECT * FROM partners ORDER BY stage = 'declined', id DESC`); }
+  partner(id) { const p = this.get('SELECT * FROM partners WHERE id = ?', id); need(p, 'That application isn’t here.'); return p; }
+  setPartner(id, stage) {
+    return this.tx(() => {
+      need(PARTNER_STAGES.includes(stage), 'Choose a status.');
+      need(this.partner(id).stage !== stage, 'It already has that status.');
+      this.run('UPDATE partners SET stage = ? WHERE id = ?', stage, id);
+      this.note(`partner:${id}`, { new: 'Marked as new.', talking: 'In conversation.', accepted: 'Accepted.', declined: 'Declined.' }[stage]);
+    });
+  }
+  notePartner(id, note) { this.partner(id); this.run('UPDATE partners SET note = ? WHERE id = ?', text(note, 2000), id); }
+  forgetPartner(id) {
+    return this.tx(() => { this.partner(id); this.run('DELETE FROM partners WHERE id = ?', id); this.run('DELETE FROM log WHERE about = ?', `partner:${id}`); });
+  }
+  stalePartners(days) { return this.all(`SELECT id FROM partners WHERE created < ? AND stage IN ('new','declined')`, this.iso(-24 * days)).map((p) => p.id); }
 
   /* Evidence for the 30-day checkpoint */
   doubleBookings() {

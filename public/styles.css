@@ -60,6 +60,7 @@ main section{position:relative;margin-top:var(--gap)}
 /* Questions */
 .stem{display:grid;grid-template-columns:var(--no) minmax(0,1fr);font-size:1.125rem}
 .no{font-weight:700}
+.sec{margin-bottom:1.5rem;padding-bottom:.6rem;border-bottom:1px solid var(--line)}
 .stem p,.stem label{max-width:42rem}
 .fig{margin:1.75rem 0}
 .fig svg{width:100%;height:auto;max-width:35rem;margin-inline:auto;overflow:visible}
@@ -69,6 +70,7 @@ svg .solid{fill:var(--ink)}
 svg .ball{fill:#fff}
 svg .dash,svg .wait{stroke-dasharray:5 5;stroke-width:1.2}
 svg .faint{stroke-dasharray:2 5;stroke-width:1.2}
+svg .bold{stroke-width:2.4}svg .thin{stroke-width:.9}
 svg .heat{stroke-width:1.3}
 svg .craft *{fill:#fff}
 svg text{font:18px var(--math);fill:var(--ink);paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}svg .sym{font-style:italic}svg .rev{fill:#fff;stroke:none}
@@ -84,12 +86,13 @@ svg text{font:18px var(--math);fill:var(--ink);paint-order:stroke;stroke:#fff;st
 .student.vic,textarea,input[type=text],input[type=email]{font-family:Vic,cursive}
 .student.nsw{font-family:Nsw,cursive}
 .student p{border-bottom:1px solid var(--hair);padding:.55rem 0 .1rem .75rem;min-height:3.1rem;text-wrap:wrap}
-.student sup{font-family:inherit;font-size:.62em}
+.student sup,.student sub{font-family:inherit;font-size:.62em}sub{font-size:.72em;line-height:0}.to{font-family:var(--math)}
+.int{display:inline-flex;align-items:center;margin-right:.3em}.int b{font:1.7em/1 var(--math)}.int span{display:flex;flex-direction:column;font-size:.62em;line-height:1.15;gap:.45em}.int sup,.int sub{font-size:1em;line-height:1}
 .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.05;margin:0 .15em}
 .fr>span:first-child{border-bottom:1.5px solid currentColor;padding:0 .2em .08em}
 .fr>span:last-child{padding:.08em .2em 0}
 .tutor{color:var(--red);font:1.75rem/1.02 Pen,cursive;letter-spacing:-.015em}
-.tutor sup{font-family:inherit;font-size:.65em}
+.tutor sup,.tutor sub{font-family:inherit;font-size:.65em}
 .margin>.tutor,.tutor.note,.tutor.sum{margin-top:.9rem;max-width:25rem}
 .up{font-size:1.32em;line-height:0}
 .slip{border-bottom:2px solid var(--red);margin:0 .3em}
@@ -138,6 +141,7 @@ textarea.lines{display:block;width:calc(100% - var(--no));margin:.75rem 0 0 var(
 .units dt,.ruled dt{font-weight:600}
 .units b{display:block;font-weight:600}
 .units dd{max-width:36rem}
+.ruled ul{list-style:none;margin:0;padding:0}.ruled li+li{margin-top:.4rem}
 .ruled+.btn{margin-top:1.5rem}
 .abc{list-style:none;counter-reset:n}
 .abc li{counter-increment:n;position:relative;padding:0 0 1rem var(--sub);max-width:40rem}
@@ -148,6 +152,7 @@ textarea.lines{display:block;width:calc(100% - var(--no));margin:.75rem 0 0 var(
 
 /* Working figures */
 .bench{display:grid;gap:1.25rem}
+.tray{margin-left:var(--no)}
 .boxes{display:flex;flex-wrap:wrap;gap:1rem 2rem}
 .boxes dt,.toy dt{font-size:.9375rem;color:var(--soft)}
 .boxes dd{min-width:7.4rem;margin-top:.3rem;padding:.55rem .75rem;border:1px solid var(--line);font:1.375rem/1.2 var(--math)}
@@ -225,12 +230,12 @@ footer nav{display:flex;flex-wrap:wrap;gap:0 1.5rem;margin:1rem 0}
 footer nav a{display:inline-flex;align-items:center;min-height:44px}
 footer .fine{max-width:52rem}
 
-@media (max-width:40rem){.fig svg text{font-size:23px}.fig #throw text{font-size:16px}.exam{font-size:.9375rem}.exam th,.exam td{padding:.55rem .5rem}}
+@media (max-width:40rem){.fig svg text{font-size:23px}.fig #throw text{font-size:16px}.student{font-size:1.3rem}.exam{font-size:.9375rem}.exam th,.exam td{padding:.55rem .5rem}}
 @media (min-width:40rem){
   .choices{grid-template-columns:1fr 1fr}
   .pair{grid-template-columns:1fr 1fr;align-items:end}
   .opts{grid-template-columns:1fr 1fr}
-  .units div{grid-template-columns:5rem minmax(0,1fr)}
+  .units div{grid-template-columns:5rem minmax(0,1fr)}.units.wide div{grid-template-columns:14rem minmax(0,1fr)}
   .ruled div,.done dl div{grid-template-columns:10rem minmax(0,1fr)}
   .next{grid-template-columns:1fr auto;align-items:center}
   .toy .controls{grid-template-columns:1fr 1fr}.toy .controls dl{grid-column:1/-1}
@@ -247,7 +252,7 @@ footer .fine{max-width:52rem}
   .strip b{display:none}
   .menu{display:none}
   .top{flex-wrap:nowrap}
-  #nav{display:flex;order:0;flex-basis:auto;gap:0 1.6rem;padding:0}
+  #nav{display:flex;order:0;flex-basis:auto;gap:0 clamp(1rem,1.5vw,1.5rem);padding:0}
   #nav a{border:0;font-size:.9688rem}
   #nav a:hover{text-decoration:underline}
   #nav a[aria-current]{font-weight:600;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.45em}
@@ -261,7 +266,7 @@ footer .fine{max-width:52rem}
   #throw{height:23rem}
   .margin>.tutor:first-child{margin-top:0}
   .verdict{margin-left:var(--sub)}
-  .choices,.reply,.row,textarea.lines{margin-left:0}textarea.lines{width:100%}
+  .choices,.reply,.row,.tray,textarea.lines{margin-left:0}textarea.lines{width:100%}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{.strip,.preview,#nav,.menu,.btn{display:none}}

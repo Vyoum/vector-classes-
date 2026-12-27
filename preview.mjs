@@ -11,8 +11,8 @@ const read = (f, enc = 'utf8') => readFileSync(join(root, 'public', f), enc);
 const route = (id) => (id === 'index' ? 'home' : id);
 const links = (html) => html.replace(/href="([a-z0-9-]+)\.html"/g, (_, id) => `href="#${route(id)}"`);
 
-const css = read('styles.css').replace(/url\((fonts\/[^)]+)\)/g, (_, f) => `url(data:font/woff2;base64,${read(f, 'base64')})`);
-const js = `${read('js/diagrams.js').replace(/^export /gm, '')}\n${read('js/site.js').replace(/^import .*$/m, '')}`;
+const css = `${read('styles.css')}\n${read('roll.css')}`.replace(/url\((fonts\/[^)]+)\)/g, (_, f) => `url(data:font/woff2;base64,${read(f, 'base64')})`);
+const js = `${['diagrams', 'roll'].map((f) => read(`js/${f}.js`).replace(/^export /gm, '')).join('\n')}\n${read('js/site.js').replace(/^import .*$/gm, '')}`;
 const shown = pages.filter((p) => p.id !== '404');
 
 const router = `
@@ -41,7 +41,7 @@ const html = `<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Vector Classes website preview</title>
-<meta name="claude:search" content="A clickable private preview of a tutoring website for senior high school Physics in Australia. Set like a marked exam paper: black print, a student’s blue working and a tutor’s red pen. Visitors answer a question, change a power line’s voltage and a spacecraft’s altitude, and fill in a demo request form that sends nothing. Also: tutoring site mock-up, website draft.">
+<meta name="claude:search" content="A clickable private preview of a tutoring website for senior high school Physics, Chemistry and Maths in Australia. Set like a marked exam paper: black print, a student’s blue working and a tutor’s red pen. Visitors answer a question, change a power line’s voltage, run a titration, move the edge of an integral, and fill in a demo request or teacher application that sends nothing. Also: tutoring site mock-up, website draft.">
 <meta name="robots" content="noindex,nofollow">
 <style>${css}
 .page[hidden]{display:none}</style>

@@ -1,4 +1,7 @@
-import { projectile, transmission, orbit, throwLayout, throwSVG, lineSVG, orbitSVG } from './diagrams.js';
+import { projectile, transmission, orbit, titration, parabola, throwLayout, throwSVG, lineSVG, orbitSVG, curveSVG, parabolaSVG } from './diagrams.js';
+import { setNumber, watchNumbers } from './roll.js';
+
+watchNumbers();
 
 const $ = (id) => document.getElementById(id);
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
@@ -41,11 +44,11 @@ if ($('throw')) {
     const p = projectile(s, a);
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.innerHTML = throwSVG(W, H, s, a);
-    $('speed-out').textContent = `${s.toFixed(1)} m/s`;
-    $('angle-out').textContent = `${a}°`;
-    $('r-range').textContent = `${p.range.toFixed(1)} m`;
-    $('r-height').textContent = `${p.height.toFixed(1)} m`;
-    $('r-time').textContent = `${p.time.toFixed(1)} s`;
+    setNumber($('speed-out'), `${s.toFixed(1)} m/s`);
+    setNumber($('angle-out'), `${a}°`);
+    setNumber($('r-range'), `${p.range.toFixed(1)} m`);
+    setNumber($('r-height'), `${p.height.toFixed(1)} m`);
+    setNumber($('r-time'), `${p.time.toFixed(1)} s`);
   };
   speed.addEventListener('input', draw);
   angle.addEventListener('input', draw);
@@ -77,19 +80,27 @@ if ($('throw')) {
   sizeWatch.observe(svg);
 }
 
-/* Home: question 2, marked as you answer */
+/* Home: multiple choice, marked as you answer */
 {
   const replies = {
-    A: ['✗', 'That’s only the upward part. What’s pushing it back along the ground?'],
-    B: ['✗', '8.6 is how fast it was going up when it left. That part is gone by the top.'],
-    C: ['✓', 'Yes. 15 cos 35° is all that’s left, and nothing takes it away.'],
-    D: ['✗', 'That’s at launch. It has lost some of that on the way up. Which part?'],
+    chemistry: {
+      A: ['✗', 'You’ve divided the pH by ten. It’s the acid that got ten times weaker, and pH counts in powers of ten.'],
+      B: ['✗', 'That was the pH before the water went in. The acid is spread through ten times the volume now.'],
+      C: ['✓', 'Yes. Ten times more dilute moves the pH by one.'],
+      D: ['✗', 'You’ve multiplied the pH by ten. Above 7 would make it a base, and water can’t do that.'],
+    },
+    maths: {
+      A: ['✗', 'The outside is right. What does the 3x + 1 inside add?'],
+      B: ['✓', 'Yes. Outside first, then times 3 for the inside.'],
+      C: ['✗', 'You squared each term on its own. Expand it fully and there’s a 6x in the middle.'],
+      D: ['✗', 'The 3 is right. But the power has to come down as well.'],
+    },
   };
-  $('answers')?.addEventListener('click', (e) => {
+  for (const choices of document.querySelectorAll('.choices')) choices.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    for (const other of $('answers').children) other.setAttribute('aria-pressed', other === b);
-    const [mark, text] = replies[b.dataset.a];
+    for (const other of choices.children) other.setAttribute('aria-pressed', other === b);
+    const [mark, text] = replies[choices.dataset.mark][b.dataset.a];
     const p = document.createElement('p');
     p.className = 'tutor';
     const m = p.appendChild(document.createElement('span'));
@@ -98,11 +109,11 @@ if ($('throw')) {
     m.setAttribute('aria-label', mark === '✓' ? 'Right.' : 'Not yet.');
     m.innerHTML = mark === '✓' ? '<svg viewBox="0 0 30 26"><path d="M3 15q4 3 7 8Q16 9 28 2"/></svg>' : '<svg viewBox="0 0 30 26"><path d="M5 4q9 8 19 19M24 3Q14 11 6 23"/></svg>';
     p.append(text);
-    $('reply').replaceChildren(p);
+    choices.nextElementSibling.replaceChildren(p);
   });
 }
 
-/* Home: what they write in question 3 goes into the request form */
+/* Home: what they write in the last question goes into the request form */
 {
   const store = (f) => { try { return f(sessionStorage); } catch { return null; } };
   const topic = $('demo-topic');
@@ -180,7 +191,7 @@ for (const input of document.querySelectorAll('input[name=volts]')) {
   input.addEventListener('change', () => {
     const t = transmission(+input.value);
     $('line').innerHTML = lineSVG(+input.value);
-    const out = (k, v) => { $('line-out').querySelector(`[data-o=${k}]`).textContent = v; };
+    const out = (k, v) => setNumber($('line-out').querySelector(`[data-o=${k}]`), v);
     out('current', `${t.current < 10 ? t.current.toFixed(1) : t.current} A`);
     out('loss', `${t.loss < 10 ? t.loss.toFixed(1) : t.loss} W`);
     out('share', `${(t.share * 100).toFixed(1)}%`);
@@ -191,16 +202,36 @@ for (const input of document.querySelectorAll('input[name=volts]')) {
 $('alt')?.addEventListener('input', (e) => {
   const o = orbit(+e.target.value);
   $('orbit').innerHTML = orbitSVG(+e.target.value);
-  $('alt-out').textContent = `${e.target.value} km`;
-  const out = (k, v) => { $('orbit-out').querySelector(`[data-o=${k}]`).textContent = v; };
+  setNumber($('alt-out'), `${e.target.value} km`);
+  const out = (k, v) => setNumber($('orbit-out').querySelector(`[data-o=${k}]`), v);
   out('field', `${o.field.toFixed(1)} N/kg`);
   out('v', `${(o.v / 1000).toFixed(1)} km/s`);
   out('lap', `${Math.round(o.minutes)} min`);
 });
 
+/* Chemistry: the titration */
+$('vol')?.addEventListener('input', (e) => {
+  const v = +e.target.value;
+  const t = titration(v);
+  $('curve').innerHTML = curveSVG(v);
+  setNumber($('vol-out'), `${v.toFixed(1)} mL`);
+  setNumber($('curve-out').querySelector('[data-o=ph]'), t.pH.toFixed(2));
+  setNumber($('curve-out').querySelector('[data-o=left]'), `${Math.round(t.acidLeft * 100)}%`);
+});
+
+/* Maths: the integral against the area */
+$('edge')?.addEventListener('input', (e) => {
+  const b = +e.target.value;
+  const p = parabola(b);
+  $('para').innerHTML = parabolaSVG(b);
+  setNumber($('edge-out'), `x = ${b.toFixed(1)}`);
+  setNumber($('para-out').querySelector('[data-o=integral]'), (Math.abs(p.integral) < 0.005 ? 0 : p.integral).toFixed(2).replace('-', '−'));
+  setNumber($('para-out').querySelector('[data-o=area]'), p.area.toFixed(2));
+});
+
 /* Forms */
 const zoneOf = (form) => {
-  const tz = form.elements.place.selectedOptions[0]?.dataset.tz;
+  const tz = form.elements.place?.selectedOptions[0]?.dataset.tz;
   return tz === 'local' ? Intl.DateTimeFormat().resolvedOptions().timeZone : tz;
 };
 const inZone = (iso, timeZone) =>
@@ -218,18 +249,23 @@ const checks = {
   },
   course: (f) => need(f.elements.course.value, 'Choose the course.'),
   year: (f) => need(f.elements.year.value, 'Choose the year level.'),
-  tutor: (f) => need(!f.elements.tutor || f.elements.tutor.value, 'Choose a tutor.'),
+  tutor: (f) => need(!f.elements.tutor || f.elements.tutor.value || !f.elements.course.value, 'Choose a tutor.'),
   place: (f) => need(f.elements.place.value, 'Choose where the student will join from.'),
   times: (f) => need(f.querySelector('[name=times]:checked'), 'Tick at least one time.'),
-  topic: (f) => need(f.dataset.kind === 'demo' || f.elements.topic.value.trim(), 'Tell us which topic would help.'),
+  topic: (f) => need(f.dataset.kind !== 'batch' || f.elements.topic.value.trim(), 'Tell us which topic would help.'),
+  subjects: (f) => need(f.querySelector('[name=subjects]:checked'), 'Tick at least one subject.'),
+  base: (f) => need(f.elements.base.value.trim(), 'Tell us where you teach from.'),
+  quals: (f) => need(f.elements.quals.value.trim(), 'Tell us your qualifications.'),
+  taught: (f) => need(f.elements.taught.value.trim(), 'Tell us what you’ve taught.'),
+  check: (f) => need(f.elements.check.value, 'Tell us about your Working with Children Check.'),
   ok: (f) => need(f.elements.ok.checked, 'Tick the box so we can use your email to reply.'),
 };
 
 function check(form, name) {
-  const message = checks[name]?.(form) ?? '';
   const id = `${form.dataset.kind}-${name}`;
   const box = form.querySelector(`[data-field="${id}"]`);
-  if (!box) return '';
+  if (!box) return ''; // this form doesn't ask that
+  const message = checks[name]?.(form) ?? '';
   const err = $(`${id}-err`);
   err.textContent = message;
   err.hidden = !message;
@@ -241,12 +277,34 @@ function check(form, name) {
   return message;
 }
 
+/** The wording around each form, and what it sends. */
+const kinds = {
+  demo: {
+    kind: 'demo request', to: 'requests', stuck: 'Stuck on',
+    sent: ['We’ve got your request.', 'It isn’t a booking yet. We’ll check the tutor’s calendar and email you to confirm a time.'],
+    preview: 'On the live site, this is where a family would see that their request arrived, and that it isn’t a booking until you confirm a time.',
+  },
+  batch: {
+    kind: 'small-group interest', to: 'requests', stuck: 'Topic',
+    sent: ['You’re on the interest list.', 'We’ll email you if a group lines up with your topic and times. You haven’t reserved a seat or agreed to pay anything.'],
+    preview: 'On the live site, this is where a family would see that they’re on the list, with no seat reserved and nothing to pay.',
+  },
+  partner: {
+    kind: 'partner application', to: 'partners',
+    sent: ['We’ve got your application.', 'If it looks like a fit, we’ll email you to arrange a conversation.'],
+    preview: 'On the live site, the application would be saved to the admin pages, and this is where the teacher would see that it arrived.',
+  },
+};
+
 function summary(form, data) {
   const dl = document.createElement('dl');
-  const rows = [
+  const rows = form.dataset.kind === 'partner' ? [
+    ['Name', data.name], ['Reply to', data.email], ['Subjects', data.subjects.join(', ')], ['Based in', data.base],
+    ['Qualifications', data.quals], ['Has taught', data.taught], ['Children check', data.check], ['Link', data.link], ['Also', data.more],
+  ] : [
     ['Name', data.name], ['Reply to', data.email], ['Filled in by', data.who],
     ['Course', `${data.course}, ${data.year}`], ['Tutor', data.tutorName], ['Joining from', data.placeName],
-    ['Times', data.timesText.join('\n')], [form.dataset.kind === 'demo' ? 'Stuck on' : 'Topic', data.topic],
+    ['Times', data.timesText.join('\n')], [kinds[form.dataset.kind].stuck, data.topic],
   ];
   for (const [k, v] of rows) {
     if (!v) continue;
@@ -266,14 +324,17 @@ for (const form of document.querySelectorAll('form.request')) {
 
   // With the queue running, offer the tutor's real open slots in place of general times.
   const api = form.dataset.api;
-  const usual = form.querySelector('[data-field$="-times"] .opts').innerHTML;
+  const usual = form.querySelector('[data-field$="-times"] .opts')?.innerHTML;
   let slots = [];
   const showSlots = () => {
     if (!demo) return;
+    // Only the times of tutors this family could have: the one they chose, or any on offer.
     const tutor = form.elements.tutor.value;
-    const mine = slots.filter((s) => !tutor || tutor === 'any' || s.tutor === tutor);
+    const offered = [...form.elements.tutor.options].map((o) => o.value);
+    const mine = slots.filter((s) => (tutor && tutor !== 'any' ? s.tutor === tutor : offered.includes(s.tutor)));
     const opts = form.querySelector('[data-field$="-times"] .opts');
     form.querySelector('[data-field$="-times"] legend').textContent = mine.length ? 'Which times could work?' : 'Which times usually suit?';
+    const ticked = [...opts.querySelectorAll(':checked')].map((x) => x.value); // keep these if they're still on offer
     opts.innerHTML = mine.length ? '' : usual;
     mine.forEach((s, i) => {
       const label = opts.appendChild(document.createElement('label'));
@@ -283,11 +344,28 @@ for (const form of document.querySelectorAll('form.request')) {
       label.htmlFor = input.id;
       label.appendChild(document.createElement('span')).dataset.slot = s.starts;
     });
+    for (const x of opts.querySelectorAll('input')) x.checked = ticked.includes(x.value);
     showZone();
   };
   const loadSlots = () => { if (api && demo) fetch(`${api}/slots`).then((r) => r.json()).then((list) => { slots = list; showSlots(); }).catch(() => {}); };
 
+  // Only offer tutors who take the chosen course's subject.
+  const showTutors = () => {
+    const select = form.elements.tutor;
+    if (!select) return;
+    const course = form.elements.course.selectedOptions[0];
+    const subject = course?.dataset.subject;
+    const list = JSON.parse(select.dataset.tutors).filter((t) => !subject || t.takes.includes(subject));
+    const options = !course?.value ? [['', 'Choose the course first']]
+      : !list.length ? [['any', 'We’ll suggest a tutor']]
+        : list.length === 1 && subject ? [[list[0].id, list[0].name]]
+          : [['', 'Choose one'], ...list.map((t) => [t.id, t.name]), ['any', 'No preference']];
+    select.replaceChildren(...options.map(([v, t]) => new Option(t, v)));
+    showSlots();
+  };
+
   const showZone = () => {
+    if (!form.elements.place) return;
     const zone = zoneOf(form);
     const name = form.elements.place.selectedOptions[0]?.textContent;
     const note = form.querySelector('[data-zone]');
@@ -297,8 +375,10 @@ for (const form of document.querySelectorAll('form.request')) {
     const where = form.elements.place.value === 'Other' ? 'this device’s time zone' : `${name} time`;
     note.textContent = shown.length ? `Shown in ${where}. Tick any that work.` : `In ${where}. Tick any that work.`;
   };
-  form.elements.place.addEventListener('change', showZone);
+  form.elements.place?.addEventListener('change', showZone);
+  form.elements.course?.addEventListener('change', showTutors);
   form.elements.tutor?.addEventListener('change', showSlots);
+  showTutors();
   showZone();
   loadSlots();
 
@@ -334,23 +414,28 @@ for (const form of document.querySelectorAll('form.request')) {
     const v = new FormData(form);
     const zone = zoneOf(form);
     const picked = v.getAll('times');
+    const say = kinds[form.dataset.kind];
+    const text = (k) => (v.get(k) ?? '').trim();
     const data = {
-      kind: demo ? 'demo request' : 'small-group interest',
-      who: v.get('who'), name: v.get('name').trim(), email: v.get('email').trim(),
-      course: v.get('course'), year: v.get('year'),
-      tutor: v.get('tutor') ?? '', tutorName: form.elements.tutor?.selectedOptions[0].textContent ?? '',
-      place: v.get('place'), placeName: form.elements.place.selectedOptions[0].textContent, timeZone: zone,
-      times: picked, timesText: picked.map((t) => (/^\d{4}-/.test(t) ? inZone(t, zone) : t)),
-      topic: v.get('topic').trim(),
+      kind: say.kind, name: text('name'), email: text('email'), website: text('website'),
+      ...(form.dataset.kind === 'partner'
+        ? { subjects: v.getAll('subjects'), base: text('base'), quals: text('quals'), taught: text('taught'), check: v.get('check'), link: text('link'), more: text('topic') }
+        : {
+          who: v.get('who'), course: v.get('course'), year: v.get('year'),
+          tutor: v.get('tutor') ?? '', tutorName: form.elements.tutor?.selectedOptions[0].textContent ?? '',
+          place: v.get('place'), placeName: form.elements.place.selectedOptions[0].textContent, timeZone: zone,
+          times: picked, timesText: picked.map((t) => (/^\d{4}-/.test(t) ? inZone(t, zone) : t)),
+          topic: text('topic'),
+        }),
     };
 
-    if (api && !v.get('website')) { // the hidden field is only ever filled in by bots
+    if (api) {
       button.disabled = true;
       button.dataset.label = button.textContent;
       button.textContent = 'Sending…';
       let sent = false;
       try {
-        const res = await fetch(`${api}/requests`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+        const res = await fetch(`${api}/${say.to}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
         sent = res.ok;
       } catch { /* handled below */ }
       button.disabled = false;
@@ -366,12 +451,10 @@ for (const form of document.querySelectorAll('form.request')) {
     done.replaceChildren();
     const h = done.appendChild(document.createElement('h2'));
     const p = done.appendChild(document.createElement('p'));
-    if (api) {
-      h.textContent = demo ? 'We’ve got your request.' : 'You’re on the interest list.';
-      p.textContent = demo ? 'It isn’t a booking yet. We’ll check the tutor’s calendar and email you to confirm a time.' : 'We’ll email you if a group lines up with your topic and times. You haven’t reserved a seat or agreed to pay anything.';
-    } else {
+    if (api) [h.textContent, p.textContent] = say.sent;
+    else {
       h.textContent = 'This is a preview, so nothing was sent.';
-      p.textContent = demo ? 'On the live site, this is where a family would see that their request arrived, and that it isn’t a booking until you confirm a time.' : 'On the live site, this is where a family would see that they’re on the list, with no seat reserved and nothing to pay.';
+      p.textContent = say.preview;
     }
     done.append(summary(form, data));
     const again = done.appendChild(document.createElement('button'));
@@ -380,6 +463,7 @@ for (const form of document.querySelectorAll('form.request')) {
     again.textContent = 'Start again';
     again.addEventListener('click', () => { done.hidden = true; form.hidden = false; form.querySelector('input').focus(); });
     form.reset();
+    showTutors();
     loadSlots();
     tried = false;
     showZone();

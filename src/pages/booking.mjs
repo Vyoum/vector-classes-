@@ -1,8 +1,7 @@
 import facts from '../../site.facts.mjs';
-import { fact, table, next, esc } from '../layout.mjs';
+import { fact, table, next, aside, esc, tutorList, nums } from '../layout.mjs';
 import { requestForm } from '../form.mjs';
 
-const names = facts.tutors.map((t) => t.name).join(' or ');
 
 export const howToBook = () => ({
   id: 'how-to-book', nav: 'how-to-book',
@@ -30,8 +29,8 @@ export const howToBook = () => ({
 <section class="plain"><h2>What it costs</h2>
   <div class="scroll"><table class="exam"><thead><tr><td></td><th scope="col">Length</th><th scope="col">Price per student</th></tr></thead><tbody>
     <tr><th scope="row">Demo</th><td>${fact('durations.demo', 'Demo length')}</td><td>${fact('prices.demo', 'Demo price')}</td></tr>
-    <tr><th scope="row">One-to-one lesson</th><td>${facts.durations.lesson}</td><td>${fact('prices.oneToOne', 'Price')}</td></tr>
-    <tr><th scope="row">Small-group session</th><td>${facts.durations.lesson}</td><td>${fact('prices.smallGroup', 'Price')}</td></tr>
+    <tr><th scope="row">One-to-one lesson</th><td>${nums(facts.durations.lesson)}</td><td>${fact('prices.oneToOne', 'Price')}</td></tr>
+    <tr><th scope="row">Small-group session</th><td>${nums(facts.durations.lesson)}</td><td>${fact('prices.smallGroup', 'Price')}</td></tr>
   </tbody></table></div>
 </section>
 <section class="plain two"><h2>Materials allowed</h2><div><p>A computer or tablet with a camera and microphone, a steady connection, and paper. We’ll send a video link before the lesson. Lessons aren’t recorded.</p></div></section>
@@ -41,10 +40,23 @@ ${next('Ready when you are', 'One question is enough to begin.')}`,
 export const request = () => ({
   id: 'request-a-demo', nav: 'how-to-book',
   title: 'Request a demo',
-  description: 'Request a Physics demo with a named tutor. No login needed, and a request is not a confirmed booking.',
+  description: 'Request a demo in Physics, Chemistry or Maths with a named tutor. No login needed, and a request is not a confirmed booking.',
   body: `
 <section class="lead"><h1>Request a demo</h1><div><p>Tell us the course, the times that suit and what’s got them stuck. We’ll check the tutor’s calendar and email you back.</p></div></section>
-<section class="booklet"><div class="brief">${table('Demo details', [['Tutor', names], ['Length', fact('durations.demo', 'Demo length')], ['Cost', fact('prices.demo', 'Demo price')], ['Reply', fact('contact.replyTime', 'Reply time')]])}</div><div>${requestForm('demo')}</div></section>`,
+<section class="booklet"><div class="brief">${table('Demo details', [['Tutor', tutorList()], ['Length', fact('durations.demo', 'Demo length')], ['Cost', fact('prices.demo', 'Demo price')], ['Reply', fact('contact.replyTime', 'Reply time')]])}</div><div>${requestForm('demo')}</div></section>`,
+});
+
+export const partner = () => ({
+  id: 'become-a-partner', nav: 'become-a-partner',
+  title: 'Become a partner',
+  description: 'For teachers of Physics, Chemistry and Maths who’d like to teach Years 11 and 12 with Vector Classes.',
+  body: `
+<section class="lead"><h1>Become a partner</h1><div><p>For teachers of Physics, Chemistry or Maths who’d like to teach Years 11 and 12 online, one-to-one or in groups of up to five.</p></div></section>
+<section class="plain two"><h2>What happens next</h2>
+  <ol class="abc"><li><b>You apply.</b> The form below takes a few minutes.</li><li><b>We read it.</b> If it looks like a fit, we’ll email you to arrange a conversation. Reply time: ${fact('contact.replyTime', 'Reply time')}.</li><li><b>We talk it through.</b> That’s when we’d go over subjects, times, checks and terms together.</li></ol>
+  ${aside('Show us how you’d explain one hard idea.')}
+</section>
+<section class="booklet"><div class="brief"><h2>Your application</h2><p>Applying isn’t an offer of work, and we can’t promise lessons or a rate of pay. Please leave out identity, bank and tax numbers. We don’t need them here.</p></div><div>${requestForm('partner')}</div></section>`,
 });
 
 export const login = () => ({
@@ -60,7 +72,7 @@ export const login = () => ({
 const draft = '<p class="draft"><b>Draft for review.</b> This is a starting point written with the website, not legal advice. Have it checked before the site goes live.</p>';
 
 export const termsPage = () => ({
-  id: 'terms', title: 'Terms', description: 'Terms for Vector Classes Physics lessons.',
+  id: 'terms', title: 'Terms', description: 'Terms for Vector Classes lessons.',
   body: `
 <section class="prose"><div><h1>Terms</h1>${facts.live ? '' : draft}
 <h2>Who we are</h2><p>Vector Classes is run by ${fact('business.legalName', 'Business name')}, ABN ${fact('business.abn', 'ABN')}. You can reach us at ${fact('contact.email', 'Contact email')}.</p>
@@ -77,14 +89,15 @@ export const termsPage = () => ({
 });
 
 export const privacy = () => ({
-  id: 'privacy', title: 'Privacy', description: 'What Vector Classes collects from families, why, and how to have it removed.',
+  id: 'privacy', title: 'Privacy', description: 'What Vector Classes collects from families and teachers, why, and how to have it removed.',
   body: `
 <section class="prose"><div><h1>Privacy</h1>${facts.live ? '' : draft}
-<h2>What the forms ask for</h2><p>Your name and email, whether you’re a parent, guardian or adult student, the course and year level, the state or territory the student will join from, the times that suit, and the topic or question. For a demo, we also ask which tutor you’d like.</p>
+<h2>If you’re asking about lessons</h2><p>Your name and email, whether you’re a parent, guardian or adult student, the course and year level, the state or territory the student will join from, the times that suit, and the topic or question. For a demo, we also ask which tutor you’d like.</p>
+<h2>If you’re applying to teach</h2><p>Your name and email, where you teach from, your subjects, qualifications and teaching experience, and whether you hold a Working with Children Check. You can add a link and a note if you like. We use these only to decide whether to talk with you about teaching. Please don’t send identity, bank or tax numbers, or documents.</p>
 <h2>What we don’t ask for</h2><p>We don’t ask for the student’s name, school, date of birth, photo or marks on this website. Please leave them out of the question box too.</p>
 <h2>Why we ask</h2><p>To check whether we can teach the course, find a time, and reply to you. We don’t sell your details or use them for advertising.</p>
-<h2>Who sees it</h2><p>The person who handles bookings, and the tutor you’ve asked for. Requests are kept in ${fact('policies.dataStored', 'Storage service and country')}.</p>
-<h2>How long we keep it</h2><p>If you don’t go on to lessons, we delete your request after ${fact('policies.dataKept', 'Retention period')}. You can ask us to delete it sooner.</p>
+<h2>Who sees it</h2><p>The person who handles bookings, and, for a lesson request, the tutor you’ve asked for. Teaching applications are seen only by the people who choose tutors. Both are kept in ${fact('policies.dataStored', 'Storage service and country')}.</p>
+<h2>How long we keep it</h2><p>If you don’t go on to lessons, we delete your request after ${fact('policies.dataKept', 'Retention period')}. The same goes for an application to teach that we don’t take further. You can ask us to delete it sooner.</p>
 <h2>Cookies and tracking</h2><p>This website sets no cookies and uses no analytics or advertising trackers.</p>
 <h2>Seeing, fixing or removing your details</h2><p>Write to ${fact('contact.email', 'Contact email')}. If you’re not happy with how we handle a privacy concern, you can contact the Office of the Australian Information Commissioner.</p>
 </div></section>`,

@@ -167,3 +167,62 @@ ${seats.map(chair).join('')}
 <path d="M224 262h72v26h-72z"/>${label(260, 281, 'tutor', 'middle')}
 <g transform="translate(494 60)"><path class="wait" d="M-23 14V-6Q-23 -19 0 -19T23 -6V14Z"/><text y="6" text-anchor="middle">6</text></g>${label(494, 96, 'waitlist', 'middle')}`;
 }
+
+/* Chemistry */
+
+/** pH as 0.100 mol/L NaOH runs into 25.0 mL of 0.100 mol/L HCl, at 25 °C. */
+export function titration(added) {
+  const total = 25 + added;
+  const excess = (0.1 * (25 - added)) / total; // mol/L of H⁺ left over; negative means spare OH⁻
+  if (Math.abs(excess) < 1e-9) return { pH: 7, acidLeft: 0 };
+  return { pH: excess > 0 ? -Math.log10(excess) : 14 + Math.log10(-excess), acidLeft: Math.max(0, 1 - added / 25) };
+}
+
+/** Figure 1: a burette over a conical flask, on a stand. */
+export function buretteSVG() {
+  let marks = '';
+  for (let i = 0; i <= 20; i++) marks += `M216 ${30 + i * 7}h${i % 5 ? 6 : 12}`;
+  return `${hatch(96, 396, 300)}
+<path d="M120 300V284H176V300M148 284V12M148 74H206M148 128H206"/><path d="M204 68h36M204 80h36M204 122h36M204 134h36"/>
+<path d="M210 14V186L219 200V226L222 238L225 226V200L234 186V14"/><path d="${marks}"/><path d="M210 86Q222 92 234 86"/>
+<path class="ball" d="M212 206h20v9h-20z"/><path d="M232 210.500h15"/><circle class="solid" cx="222" cy="247" r="2"/>
+<path d="M210 254V262L176 294Q174 300 182 300H262Q270 300 268 294L234 262V254M206 254H238"/><path d="M191 280H253"/>
+${label(262, 52, '0.100 mol L⁻¹ NaOH')}${label(262, 73, '20.0 mL used')}${label(284, 274, '25.0 mL of H₂SO₄')}`;
+}
+
+/** Figure 2: the titration curve, with the point the visitor has reached. */
+export function curveSVG(added) {
+  const X = (v) => 60 + v * 13.5;
+  const Y = (p) => 262 - p * 17;
+  const pts = [];
+  for (let v = 0; v <= 40.001; v += v > 24 && v < 26 ? 0.05 : 0.5) pts.push([v, titration(+v.toFixed(2)).pH]);
+  const path = (list) => list.map(([v, p], i) => `${i ? 'L' : 'M'}${n(X(v))} ${n(Y(p))}`).join('');
+  const now = titration(added).pH;
+  let grid = '';
+  for (let p = 0; p <= 14; p += 2) grid += `<path d="M54 ${Y(p)}h6"/>${label(48, Y(p) + 6, p, 'end')}`;
+  for (let v = 0; v <= 40; v += 10) grid += `<path d="M${X(v)} 262v6"/>${label(X(v), 286, v, 'middle')}`;
+  return `<path d="M60 14V262H616"/>${grid}<path class="faint" d="${path(pts)}"/><path class="bold" d="${path([...pts.filter(([v]) => v < added), [added, now]])}"/>
+<circle class="solid" cx="${n(X(added))}" cy="${n(Y(now))}" r="5.5"/>${label(72, 26, 'pH')}${label(616, 306, 'NaOH added (mL)', 'end')}`;
+}
+
+/* Maths */
+
+/** y = x² − 4x + 3 from 0 to b: the integral, and the area it's easy to mistake for it. */
+export function parabola(b) {
+  const F = (x) => x ** 3 / 3 - 2 * x * x + 3 * x;
+  const upTo = (lo, hi) => (b > lo ? Math.abs(F(Math.min(b, hi)) - F(lo)) : 0);
+  return { integral: F(b), area: upTo(0, 1) + upTo(1, 3) + upTo(3, 4) };
+}
+export function parabolaSVG(b) {
+  const X = (x) => 150 + x * 88;
+  const Y = (y) => 196 - y * 52;
+  const f = (x) => x * x - 4 * x + 3;
+  let shade = '';
+  for (let x = 0.045; x < b - 0.01; x += 0.09) if (Math.abs(f(x)) > 0.03) shade += `M${n(X(x))} ${Y(0)}V${n(Y(f(x)))}`;
+  let curve = '';
+  for (let x = -0.12; x <= 4.121; x += 0.08) curve += `${curve ? 'L' : 'M'}${n(X(x))} ${n(Y(f(x)))}`;
+  return `<path class="thin" d="${shade}"/>${arrow(96, Y(0), 556, Y(0))}${arrow(X(0), 268, X(0), 12)}<path class="bold" d="${curve}"/>
+${Math.abs(f(b)) < 0.15 ? '' : `<path d="M${n(X(b))} ${Y(0)}V${n(Y(f(b)))}"/>`}
+${[1, 2, 3, 4].map((x) => `<path d="M${X(x)} ${Y(0) - 4}v8"/>${x === 2 ? '' : label(X(x) + (x === 1 ? -11 : 11), Y(0) + 22, x, 'middle')}`).join('')}${label(X(0) - 12, Y(3) + 6, '3', 'end')}${label(X(0) - 12, Y(0) + 20, '0', 'end')}
+${label(566, Y(0) + 6, sym('x'))}${label(X(0) + 12, 22, sym('y'))}${label(X(3.6), Y(2.5), `${sym('y')} = ${sym('x')}² − 4${sym('x')} + 3`, 'end')}`;
+}

@@ -1,4 +1,5 @@
 // Ready-to-send wording for the coordinator to copy into an email. Nothing here sends anything.
+import { subjectOf } from '../courses.mjs';
 import { show } from './time.mjs';
 
 const first = (name) => name.split(/\s+/)[0];
@@ -6,7 +7,7 @@ const sign = '\n\nVector Classes';
 
 export const confirmed = (r, slot, tutor) => `Hi ${first(r.name)},
 
-Your Physics demo with ${tutor} is confirmed for ${show(slot.starts, r.zone)}. It runs for ${slot.minutes} minutes.
+Your ${subjectOf(r.course) ? `${subjectOf(r.course).name} ` : ''}demo with ${tutor} is confirmed for ${show(slot.starts, r.zone)}. It runs for ${slot.minutes} minutes.
 
 I'll send the video link before the lesson. Have the question ready, along with some paper. If the time stops working, reply here and we'll find another.${sign}`;
 
@@ -40,3 +41,13 @@ Your payment didn't go through, and nothing was taken as far as we can see. Your
 export const tooFew = (r, g) => `Hi ${first(r.name)},
 
 Not enough families have paid for the small group on ${g.topic}, so it won't go ahead as planned. Would you like a full refund, or a place in another group? I won't move you unless you say so.${sign}`;
+
+export const partnerTalk = (p) => `Hi ${first(p.name)},
+
+Thanks for applying to teach ${p.subjects.replace(/, ([^,]*)$/, ' and $1')} with Vector Classes. I'd like to hear more about how you teach.
+
+Could you send me two or three times for a short call, with your time zone? Please have one idea ready that you'd explain to a Year 11 or 12 student.${sign}`;
+
+export const partnerNo = (p) => `Hi ${first(p.name)},
+
+Thanks for applying to teach with Vector Classes. I won't be taking your application further this time. I appreciate the time you put into it.${sign}`;

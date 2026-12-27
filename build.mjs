@@ -11,15 +11,15 @@ facts.api = process.env.API ?? facts.api; // API=/api node build.mjs, to try the
 const root = dirname(fileURLToPath(import.meta.url));
 const dist = join(root, 'dist');
 
-const { header, footer, strip, previewBar, missing, setPage, esc } = await import('./src/layout.mjs');
-const [home, physics, lessons, booking] = await Promise.all(['home', 'physics', 'lessons', 'booking'].map((f) => import(`./src/pages/${f}.mjs`)));
+const { header, footer, strip, previewBar, missing, setPage, esc, nums } = await import('./src/layout.mjs');
+const [home, physics, { chemistry }, { maths }, lessons, booking] = await Promise.all(['home', 'physics', 'chemistry', 'maths', 'lessons', 'booking'].map((f) => import(`./src/pages/${f}.mjs`)));
 
-const makers = [home.default, physics.physics, physics.vce, physics.hsc, lessons.oneToOne, lessons.smallGroup, lessons.tutors,
-  booking.howToBook, booking.request, booking.login, booking.termsPage, booking.privacy, booking.notFound];
+const makers = [home.default, physics.physics, physics.vce, physics.hsc, chemistry, maths, lessons.oneToOne, lessons.smallGroup, lessons.tutors,
+  booking.howToBook, booking.request, booking.partner, booking.login, booking.termsPage, booking.privacy, booking.notFound];
 const pages = makers.map((make) => { setPage(''); const p = make(); return p; });
 // Second pass, now that titles are known, so each gap is listed against its page.
 missing.clear();
-const short = { index: 'Home', physics: 'Physics', 'vce-physics': 'VCE Physics', 'hsc-physics': 'NSW HSC Physics', 'one-to-one': 'One-to-one', 'small-group': 'Small group', tutors: 'Tutors' };
+const short = { index: 'Home', physics: 'Physics', 'vce-physics': 'VCE Physics', 'hsc-physics': 'NSW HSC Physics', chemistry: 'Chemistry', maths: 'Maths', 'become-a-partner': 'Become a partner', 'one-to-one': 'One-to-one', 'small-group': 'Small group', tutors: 'Tutors' };
 makers.forEach((make, i) => { setPage(short[pages[i].id] ?? pages[i].title); pages[i] = make(); });
 const foot = footer();
 
@@ -30,10 +30,10 @@ const names = {
 };
 const gaps = [...missing].map(([path, m]) => {
   const tutor = path.match(/^tutors\.(\d+)\./);
-  return { path, label: names[path] ?? (tutor ? `${facts.tutors[tutor[1]].name}: ${m.label.toLowerCase()}` : m.label), pages: [...m.pages] };
+  return { path, label: names[path] ?? (tutor ? `${facts.tutors[tutor[1]].name}: ${m.label.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}` : m.label), pages: [...m.pages] };
 });
 if (!facts.siteUrl) gaps.push({ path: 'siteUrl', label: 'Web address', pages: ['Search and sharing links'] });
-if (!facts.api) gaps.push({ path: 'api', label: 'Where form entries go', pages: ['Request a demo', 'Small group'] });
+if (!facts.api) gaps.push({ path: 'api', label: 'Where form entries go', pages: ['Request a demo', 'Small group', 'Become a partner'] });
 
 if (facts.live && gaps.length) {
   console.error(`Not built. ${gaps.length} facts in site.facts.mjs are still missing:\n${gaps.map((x) => `  ${x.path}  (${x.label})`).join('\n')}`);
@@ -43,7 +43,7 @@ if (facts.live && gaps.length) {
 if (!facts.live) {
   pages.push({
     id: 'to-confirm', title: 'Still to confirm', description: 'Details to settle before the site goes live.',
-    body: `<section class="prose"><div><h1>Still to confirm</h1><p>These ${gaps.length} details are missing from the launch draft, so the site prints TBC instead of a guess. This page is part of the preview only.</p><ul class="todos">${gaps.map((x) => `<li><b>${esc(x.label)}</b><small>Used on: ${esc(x.pages.join(', '))}</small></li>`).join('')}</ul></div></section>`,
+    body: `<section class="prose"><div><h1>Still to confirm</h1><p>These ${nums(gaps.length)} details are missing from the launch draft, so the site prints TBC instead of a guess. This page is part of the preview only.</p><ul class="todos">${gaps.map((x) => `<li><b>${esc(x.label)}</b><small>Used on: ${esc(x.pages.join(', '))}</small></li>`).join('')}</ul></div></section>`,
   });
 }
 
@@ -60,6 +60,7 @@ ${facts.live && p.id !== '404' ? `<link rel="canonical" href="${facts.siteUrl}/$
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="roll.css">
 <script type="module" src="js/site.js"></script>
 </head>
 <body>

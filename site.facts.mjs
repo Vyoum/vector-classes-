@@ -11,7 +11,7 @@ export default {
   siteUrl: null,
 
   contact: {
-    email: null,            // where families can write to you
+    email: 'rateeshagarwal@gmail.com',
     replyTime: null,        // e.g. 'within one working day'
   },
 
@@ -32,20 +32,30 @@ export default {
     demo: null,             // e.g. '20 minutes'
   },
 
-  // Add a second or third tutor by copying the block. The tutor page and the request
-  // form pick them up. Only add someone who has agreed to be named.
+  // Add a tutor by copying the block. The tutor page, the subject pages and the request
+  // form pick them up. `subjects` uses the ids in courses.mjs, and a family is only ever
+  // offered a tutor who takes their subject. Only add someone who has agreed to be named.
   tutors: [
     {
       id: 'rateesh',
-      name: 'Rateesh',
+      name: 'Rateesh Agarwal',
+      subjects: ['physics'],
       photo: null,          // a file in public/, e.g. 'rateesh.jpg'
-      teaches: null,        // e.g. 'VCE Units 3 and 4, NSW HSC Year 12'
-      qualifications: null,
-      experience: null,     // only what you can show evidence for
+      teaches: null,        // units and years, e.g. 'VCE Units 3 and 4, NSW HSC Year 12'
+      qualifications: 'BTech and MTech',
+      experience: [         // only what you can show evidence for
+        'More than 15 years of teaching',
+        'Lead teacher, Turito',
+        'More than 1,000 hours of lessons on Preply, a tutoring website',
+        'More than 2,000 students taught for JEE Main and Advanced, India’s entrance exams for engineering colleges',
+      ],
+      australian: null,     // experience with VCE or the HSC. Families here will look for it
       childSafety: null,    // e.g. which Working With Children Check is held
       bio: null,            // two or three sentences in the tutor's own words
     },
   ],
+
+  mathsCourses: null,       // the Maths courses you can take on now, e.g. 'Methods and Advanced'
 
   smallGroup: {
     min: 3,
@@ -53,7 +63,7 @@ export default {
     sessions: 4,
     topic: null,            // e.g. 'Projectile and circular motion'
     course: null,           // e.g. 'Year 12, VCE Unit 3'
-    tutor: null,            // e.g. 'Rateesh'
+    tutor: null,            // e.g. 'Rateesh Agarwal'
     dates: null,            // e.g. 'Tuesdays 3, 10, 17 and 24 February, 6 pm Melbourne time'
   },
 

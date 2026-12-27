@@ -79,7 +79,7 @@ export const hsc = () => ({
   <div class="part"><b class="no">b.</b><div class="ask"><p>Change the altitude. What happens to <i>g</i>, and to the speed needed to stay in orbit?</p></div>
     <div class="answer bench"><label for="alt">Altitude <output id="alt-out">400 km</output><input type="range" id="alt" min="200" max="2000" step="50" value="400"></label>
     <dl class="boxes" id="orbit-out" aria-live="polite"><div><dt>Field strength</dt><dd data-o="field">8.7 N/kg</dd></div><div><dt>Speed</dt><dd data-o="v">7.7 km/s</dd></div><div><dt>One lap</dt><dd data-o="lap">92 min</dd></div></dl></div>
-    <div class="margin"><p class="tutor">Still 89% of its strength on the ground. Floating is falling, with the craft falling beside you.</p></div></div>
+    <div class="margin"><p class="tutor">At 400 km it’s still 89% of its strength on the ground. Floating is falling, with the craft falling beside you.</p></div></div>
   <div class="verdict">${example}</div>
 </section>
 <p class="fine alone">Years we can take on now: ${fact('tutors.0.teaches', 'Courses taught')}.</p>
