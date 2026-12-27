@@ -1,0 +1,9 @@
+dist/
+preview/
+data/
+node_modules/
+.env
+.DS_Store
+*.zip
+docs/
+screens/

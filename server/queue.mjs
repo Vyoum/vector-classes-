@@ -1,0 +1,399 @@
+// The booking queue's rules. Everything that must never go wrong is here and in the
+// database's own constraints: one family per slot, five seats per group, nothing
+// confirmed or switched without a person deciding it.
+import { DatabaseSync } from 'node:sqlite';
+import { validZone } from './time.mjs';
+
+export const MIN = 3;
+export const MAX = 5;
+export const LESSON = 50; // minutes
+export const STAGES = ['new', 'confirmed', 'attended', 'paid', 'returned'];
+
+export class Refused extends Error {}
+const need = (ok, message) => { if (!ok) throw new Refused(message); };
+
+const COURSES = ['VCE Physics', 'NSW HSC Physics', 'Another senior course'];
+const SEATED = `state IN ('held','accepted','paid','payment_failed')`;
+
+/** Check an entry from the public form. Returns only the fields we keep. */
+export function cleanRequest(d) {
+  const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const r = {
+    kind: d?.kind === 'demo request' ? 'demo' : d?.kind === 'small-group interest' ? 'group' : '',
+    who: text(d?.who, 40), name: text(d?.name, 80), email: text(d?.email, 120), course: text(d?.course, 40),
+    year: text(d?.year, 10), tutor: text(d?.tutor, 40), place: text(d?.place, 10), zone: text(d?.timeZone, 60),
+    times: Array.isArray(d?.times) ? d.times.filter((t) => typeof t === 'string').slice(0, 20).map((t) => t.slice(0, 40)) : [],
+    topic: text(d?.topic, 600),
+  };
+  need(r.kind, 'Unknown form.');
+  need(['Parent or guardian', 'Student aged 18 or over'].includes(r.who), 'Tell us who is filling this in.');
+  need(r.name, 'Enter your name.');
+  need(/^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(r.email), 'Check the email address.');
+  need(COURSES.includes(r.course), 'Choose the course.');
+  need(['Year 11', 'Year 12'].includes(r.year), 'Choose the year level.');
+  need(validZone(r.zone), 'Choose where the student will join from.');
+  need(r.times.length, 'Tick at least one time.');
+  need(r.kind === 'demo' || r.topic, 'Tell us which topic would help.');
+  return r;
+}
+
+export class Queue {
+  constructor(path = ':memory:', { now = () => new Date(), holdHours = 48 } = {}) {
+    this.now = now;
+    this.holdHours = holdHours;
+    this.db = new DatabaseSync(path);
+    this.db.exec(`
+      PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA secure_delete = ON;
+      CREATE TABLE IF NOT EXISTS requests (
+        id INTEGER PRIMARY KEY, kind TEXT NOT NULL, who TEXT, name TEXT NOT NULL, email TEXT NOT NULL, course TEXT, year TEXT,
+        tutor TEXT, place TEXT, zone TEXT NOT NULL, times TEXT NOT NULL, topic TEXT, stage TEXT NOT NULL DEFAULT 'new',
+        advice TEXT, closed TEXT, minutes INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS slots (
+        id INTEGER PRIMARY KEY, tutor TEXT NOT NULL, starts TEXT NOT NULL, minutes INTEGER NOT NULL,
+        request_id INTEGER UNIQUE REFERENCES requests(id) ON DELETE SET NULL, UNIQUE (tutor, starts));
+      CREATE TABLE IF NOT EXISTS groups (
+        id INTEGER PRIMARY KEY, topic TEXT NOT NULL, course TEXT NOT NULL, year TEXT NOT NULL, tutor TEXT NOT NULL,
+        price TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'gathering', pay_by TEXT, created TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS sessions (
+        id INTEGER PRIMARY KEY, group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE, starts TEXT NOT NULL,
+        state TEXT NOT NULL DEFAULT 'planned');
+      CREATE TABLE IF NOT EXISTS seats (
+        id INTEGER PRIMARY KEY, group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+        request_id INTEGER NOT NULL REFERENCES requests(id) ON DELETE CASCADE, state TEXT NOT NULL, hold_until TEXT,
+        credits INTEGER NOT NULL DEFAULT 0, UNIQUE (group_id, request_id));
+      CREATE TRIGGER IF NOT EXISTS five_seats_insert BEFORE INSERT ON seats
+        WHEN NEW.${SEATED} AND (SELECT COUNT(*) FROM seats WHERE group_id = NEW.group_id AND ${SEATED}) >= ${MAX}
+        BEGIN SELECT RAISE(ABORT, 'The group is full.'); END;
+      CREATE TRIGGER IF NOT EXISTS five_seats_update BEFORE UPDATE OF state ON seats
+        WHEN NEW.${SEATED} AND NOT OLD.${SEATED} AND (SELECT COUNT(*) FROM seats WHERE group_id = NEW.group_id AND ${SEATED}) >= ${MAX}
+        BEGIN SELECT RAISE(ABORT, 'The group is full.'); END;
+      CREATE TABLE IF NOT EXISTS log (id INTEGER PRIMARY KEY, at TEXT NOT NULL, about TEXT NOT NULL, what TEXT NOT NULL);`);
+  }
+
+  /* Plumbing */
+  get(sql, ...a) { return this.db.prepare(sql).get(...a); }
+  all(sql, ...a) { return this.db.prepare(sql).all(...a); }
+  run(sql, ...a) { return this.db.prepare(sql).run(...a); }
+  iso(addHours = 0) { return new Date(this.now().getTime() + addHours * 36e5).toISOString(); }
+  note(about, what) { this.run('INSERT INTO log (at, about, what) VALUES (?,?,?)', this.iso(), about, what); }
+  tx(work) {
+    this.db.exec('BEGIN IMMEDIATE');
+    try { this.sweep(); const out = work(); this.db.exec('COMMIT'); return out; } catch (e) { this.db.exec('ROLLBACK'); throw e; }
+  }
+  request(id) { const r = this.get('SELECT * FROM requests WHERE id = ?', id); need(r, 'That request isn’t here.'); return { ...r, times: JSON.parse(r.times) }; }
+  slot(id) { const s = this.get('SELECT * FROM slots WHERE id = ?', id); need(s, 'That slot isn’t here.'); return s; }
+  group(id) { const g = this.get('SELECT * FROM groups WHERE id = ?', id); need(g, 'That group isn’t here.'); return g; }
+  seat(id) { const s = this.get('SELECT * FROM seats WHERE id = ?', id); need(s, 'That seat isn’t here.'); return s; }
+  history(about) { return this.all('SELECT at, what FROM log WHERE about = ? ORDER BY id DESC', about); }
+
+  /** Let go of holds that have run out. Runs before every change and every group page. */
+  sweep() {
+    for (const s of this.all(`SELECT id, group_id FROM seats WHERE state IN ('held','payment_failed') AND hold_until <= ?`, this.iso())) {
+      this.run(`UPDATE seats SET state = 'released', hold_until = NULL WHERE id = ?`, s.id);
+      this.note(`group:${s.group_id}`, `Seat ${s.id} released: the hold ran out.`);
+    }
+  }
+
+  /* Requests */
+  addRequest(input) {
+    const r = cleanRequest(input);
+    return this.tx(() => {
+      const { lastInsertRowid } = this.run(`INSERT INTO requests (kind, who, name, email, course, year, tutor, place, zone, times, topic, created)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, r.kind, r.who, r.name, r.email, r.course, r.year, r.tutor, r.place, r.zone, JSON.stringify(r.times), r.topic, this.iso());
+      const id = Number(lastInsertRowid);
+      this.note(`request:${id}`, 'Request arrived.');
+      return id;
+    });
+  }
+
+  /** Does this time clash with anything else the tutor has here? */
+  clash(tutor, starts, minutes, ignore = {}) {
+    const a = Date.parse(starts);
+    const b = a + minutes * 6e4;
+    const hits = (rows, mins) => rows.some((x) => Date.parse(x.starts) < b && Date.parse(x.starts) + (x.minutes ?? mins) * 6e4 > a);
+    return hits(this.all('SELECT starts, minutes FROM slots WHERE tutor = ? AND id IS NOT ?', tutor, ignore.slot ?? null))
+      || hits(this.all(`SELECT s.starts FROM sessions s JOIN groups g ON g.id = s.group_id
+          WHERE g.tutor = ? AND s.state = 'planned' AND g.state <> 'cancelled' AND s.id IS NOT ?`, tutor, ignore.session ?? null), LESSON);
+  }
+
+  addSlot(tutor, starts, minutes = LESSON) {
+    return this.tx(() => {
+      need(tutor, 'Choose the tutor.');
+      need(minutes >= 10 && minutes <= 180, 'A slot is between 10 and 180 minutes.');
+      need(starts > this.iso(), 'That time has passed.');
+      need(!this.clash(tutor, starts, minutes), 'That overlaps something the tutor already has here.');
+      return Number(this.run('INSERT INTO slots (tutor, starts, minutes) VALUES (?,?,?)', tutor, starts, minutes).lastInsertRowid);
+    });
+  }
+  removeSlot(id) {
+    return this.tx(() => { need(this.slot(id).request_id === null, 'A family has that slot. Move or close their request first.'); this.run('DELETE FROM slots WHERE id = ?', id); });
+  }
+  openSlots(tutor) {
+    return this.all('SELECT * FROM slots WHERE request_id IS NULL AND starts > ? AND (? IS NULL OR tutor = ?) ORDER BY starts', this.iso(), tutor ?? null, tutor ?? null);
+  }
+
+  /** Confirm a demo, once a person has checked the tutor's outside calendars. */
+  confirm(id, slotId, { checked } = {}) {
+    return this.tx(() => {
+      const r = this.request(id);
+      need(r.stage === 'new' && !r.closed, 'This request has already been dealt with.');
+      need(checked === true, 'Check the tutor’s other calendars first, then tick the box.');
+      this.take(slotId, r);
+      this.run(`UPDATE requests SET stage = 'confirmed' WHERE id = ?`, id);
+      this.note(`request:${id}`, `Demo confirmed for ${this.slot(slotId).starts}. Outside calendars checked.`);
+    });
+  }
+  take(slotId, r) {
+    const s = this.slot(slotId);
+    need(s.starts > this.iso(), 'That slot has passed.');
+    need(!r.tutor || r.tutor === 'any' || r.tutor === s.tutor, 'That slot is with a different tutor. Ask the family first.');
+    need(this.run('UPDATE slots SET request_id = ? WHERE id = ? AND request_id IS NULL', r.id, slotId).changes === 1, 'Another family has just taken that slot.');
+  }
+
+  /** Move a confirmed demo. The old slot opens again only if the new one is free. */
+  move(id, slotId, { agreed, checked } = {}) {
+    return this.tx(() => {
+      const r = this.request(id);
+      need(r.stage === 'confirmed' && !r.closed, 'Only a confirmed demo can be moved.');
+      need(agreed === true, 'The family has to agree to the new time first.');
+      need(checked === true, 'Check the tutor’s other calendars first, then tick the box.');
+      const old = this.get('SELECT * FROM slots WHERE request_id = ?', id);
+      need(old?.id !== slotId, 'They already have that slot.');
+      this.run('UPDATE slots SET request_id = NULL WHERE request_id = ?', id);
+      this.take(slotId, r);
+      this.note(`request:${id}`, `Moved from ${old?.starts} to ${this.slot(slotId).starts}. The family agreed.`);
+      return { from: old?.starts, to: this.slot(slotId).starts };
+    });
+  }
+
+  /** Step along: confirmed → attended → paid (first lesson) → returned (second lesson). */
+  advance(id, stage, { advice } = {}) {
+    return this.tx(() => {
+      const r = this.request(id);
+      need(!r.closed, 'This request is closed.');
+      need(stage !== 'confirmed' && STAGES.indexOf(stage) === STAGES.indexOf(r.stage) + 1, 'That step comes later.');
+      if (stage === 'attended') need(['one-to-one', 'small group', 'nothing for now'].includes(advice), 'Record the one recommendation the tutor gave.');
+      this.run('UPDATE requests SET stage = ?, advice = COALESCE(?, advice) WHERE id = ?', stage, advice ?? null, id);
+      this.note(`request:${id}`, { attended: `Demo attended. Recommended: ${advice}.`, paid: 'First lesson paid.', returned: 'Second lesson taken.' }[stage]);
+    });
+  }
+  close(id, reason) {
+    return this.tx(() => {
+      need(['not a fit', 'no reply', 'did not attend', 'family declined'].includes(reason), 'Choose a reason.');
+      need(!this.request(id).closed, 'This request is already closed.');
+      this.run('UPDATE slots SET request_id = NULL WHERE request_id = ? AND starts > ?', id, this.iso());
+      this.run('UPDATE requests SET closed = ? WHERE id = ?', reason, id);
+      this.note(`request:${id}`, `Closed: ${reason}.`);
+    });
+  }
+  addMinutes(id, minutes) {
+    need(Number.isInteger(minutes) && minutes > 0 && minutes <= 480, 'Enter the minutes as a whole number.');
+    this.request(id);
+    this.run('UPDATE requests SET minutes = minutes + ? WHERE id = ?', minutes, id);
+  }
+  /** Remove a family's details for good, for a privacy request or the retention limit. */
+  forget(id) {
+    return this.tx(() => {
+      this.request(id);
+      need(!this.get(`SELECT 1 FROM seats WHERE request_id = ? AND state IN ('accepted','paid','payment_failed')`, id), 'They have a seat in a group. Refund or release it first.');
+      this.run('DELETE FROM requests WHERE id = ?', id);
+      this.run('DELETE FROM log WHERE about = ?', `request:${id}`);
+    });
+  }
+  stale(days) {
+    return this.all(`SELECT id FROM requests WHERE created < ? AND stage NOT IN ('paid','returned') AND id NOT IN (SELECT request_id FROM seats WHERE state IN ('held','accepted','paid','payment_failed','waitlist'))`, this.iso(-24 * days)).map((r) => r.id);
+  }
+
+  /* Groups */
+  addGroup({ topic, course, year, tutor, price, starts }) {
+    return this.tx(() => {
+      need(topic && tutor && price, 'Fill in the topic, tutor and price.');
+      need(COURSES.includes(course) && ['Year 11', 'Year 12'].includes(year), 'Choose the course and year.');
+      need(starts.length === 4 && new Set(starts).size === 4, 'Set all four dates.');
+      const id = Number(this.run('INSERT INTO groups (topic, course, year, tutor, price, created) VALUES (?,?,?,?,?,?)', topic, course, year, tutor, price, this.iso()).lastInsertRowid);
+      for (const s of [...starts].sort()) {
+        need(s > this.iso(), 'One of those dates has passed.');
+        need(!this.clash(tutor, s, LESSON), 'One of those dates overlaps something the tutor already has here.');
+        this.run('INSERT INTO sessions (group_id, starts) VALUES (?,?)', id, s);
+      }
+      this.note(`group:${id}`, 'Group set up.');
+      return id;
+    });
+  }
+  sessions(groupId) { return this.all('SELECT * FROM sessions WHERE group_id = ? ORDER BY starts', groupId); }
+  roster(groupId) {
+    this.sweep();
+    return this.all('SELECT s.*, r.name, r.email, r.zone FROM seats s JOIN requests r ON r.id = s.request_id WHERE s.group_id = ? ORDER BY s.id', groupId);
+  }
+  count(groupId, ...states) {
+    return this.get(`SELECT COUNT(*) n FROM seats WHERE group_id = ? AND state IN (${states.map(() => '?').join(',')})`, groupId, ...states).n;
+  }
+  taken(groupId) { return this.count(groupId, 'held', 'accepted', 'paid', 'payment_failed'); }
+
+  /** Offer a seat. The sixth family goes on the waitlist instead. */
+  offer(groupId, requestId) {
+    return this.tx(() => {
+      const g = this.group(groupId);
+      const r = this.request(requestId);
+      need(g.state !== 'cancelled', 'That group was cancelled.');
+      need(r.course === g.course && r.year === g.year, 'Their course or year doesn’t match this group.');
+      need(!r.closed, 'That request is closed.');
+      const had = this.get('SELECT * FROM seats WHERE group_id = ? AND request_id = ?', groupId, requestId);
+      need(!had || ['released', 'refunded'].includes(had.state), 'They’re already in this group.');
+      const state = this.taken(groupId) < MAX ? 'held' : 'waitlist';
+      const until = state === 'held' ? this.iso(this.holdHours) : null;
+      if (had) this.run('UPDATE seats SET state = ?, hold_until = ? WHERE id = ?', state, until, had.id);
+      else this.run('INSERT INTO seats (group_id, request_id, state, hold_until) VALUES (?,?,?,?)', groupId, requestId, state, until);
+      this.note(`group:${groupId}`, state === 'held' ? `Seat held for request ${requestId} until ${until}.` : `Request ${requestId} joined the waitlist.`);
+      return state;
+    });
+  }
+  /** Offer a freed seat to someone waiting. A person decides; nobody is moved up by itself. */
+  promote(seatId) {
+    return this.tx(() => {
+      const s = this.seat(seatId);
+      need(s.state === 'waitlist', 'They aren’t on the waitlist.');
+      need(this.taken(s.group_id) < MAX, 'The group is still full.');
+      this.run(`UPDATE seats SET state = 'held', hold_until = ? WHERE id = ?`, this.iso(this.holdHours), seatId);
+      this.note(`group:${s.group_id}`, `Seat ${seatId} offered from the waitlist.`);
+    });
+  }
+  accept(seatId) {
+    return this.tx(() => {
+      const s = this.seat(seatId);
+      need(s.state === 'held', s.state === 'released' ? 'The hold ran out. Offer the seat again if there’s room.' : 'Only a held seat can be accepted.');
+      this.run(`UPDATE seats SET state = 'accepted', hold_until = NULL WHERE id = ?`, seatId);
+      this.note(`group:${s.group_id}`, `Seat ${seatId}: the family accepted all the dates.`);
+    });
+  }
+  /** Three families have accepted: ask for payment, with a deadline. */
+  collect(groupId, payBy) {
+    return this.tx(() => {
+      const g = this.group(groupId);
+      need(g.state === 'gathering', 'Payment has already been asked for.');
+      need(this.count(groupId, 'accepted') >= MIN, `At least ${MIN} families must accept the dates first.`);
+      need(payBy > this.iso(), 'Set a payment deadline in the future.');
+      need(payBy < this.sessions(groupId)[0].starts, 'The payment deadline must be before the first session.');
+      this.run(`UPDATE groups SET state = 'collecting', pay_by = ? WHERE id = ?`, payBy, groupId);
+      this.note(`group:${groupId}`, `Payment requested, due ${payBy}.`);
+    });
+  }
+  paid(seatId) {
+    return this.tx(() => {
+      const s = this.seat(seatId);
+      need(['collecting', 'running'].includes(this.group(s.group_id).state), 'Payment hasn’t been asked for yet.');
+      need(['accepted', 'payment_failed'].includes(s.state), 'Only an accepted seat can be marked paid.');
+      this.run(`UPDATE seats SET state = 'paid', hold_until = NULL WHERE id = ?`, seatId);
+      this.run(`UPDATE requests SET stage = 'paid' WHERE id = ? AND stage IN ('new','attended')`, s.request_id); // a demo still to come is recorded first
+      this.note(`group:${s.group_id}`, `Seat ${seatId} paid.`);
+    });
+  }
+  /** A payment didn't go through: keep the seat for one more hold, then let it go. */
+  paymentFailed(seatId) {
+    return this.tx(() => {
+      const s = this.seat(seatId);
+      need(s.state === 'accepted' && ['collecting', 'running'].includes(this.group(s.group_id).state), 'Only a seat waiting on payment can fail.');
+      this.run(`UPDATE seats SET state = 'payment_failed', hold_until = ? WHERE id = ?`, this.iso(this.holdHours), seatId);
+      this.note(`group:${s.group_id}`, `Seat ${seatId}: payment failed. The seat is kept until the new hold ends.`);
+    });
+  }
+  /** Start the group once enough families have paid. */
+  start(groupId) {
+    return this.tx(() => {
+      need(this.group(groupId).state === 'collecting', 'This group isn’t collecting payment.');
+      need(this.count(groupId, 'paid') >= MIN, `At least ${MIN} families must have paid.`);
+      this.run(`UPDATE groups SET state = 'running' WHERE id = ?`, groupId);
+      this.note(`group:${groupId}`, 'Group is going ahead.');
+    });
+  }
+  /** The deadline passed with too few paid. Every paid family now needs a choice. */
+  short(groupId) {
+    const g = this.group(groupId);
+    return g.state === 'collecting' && g.pay_by <= this.iso() && this.count(groupId, 'paid') < MIN;
+  }
+  cancelGroup(groupId) {
+    return this.tx(() => {
+      need(this.group(groupId).state !== 'cancelled', 'Already cancelled.');
+      need(this.count(groupId, 'paid') === 0, 'Refund or move every paid family first.');
+      this.run(`UPDATE seats SET state = 'released', hold_until = NULL WHERE group_id = ? AND state NOT IN ('refunded','moved')`, groupId);
+      this.run(`UPDATE groups SET state = 'cancelled' WHERE id = ?`, groupId);
+      this.note(`group:${groupId}`, 'Group cancelled.');
+    });
+  }
+  release(seatId) {
+    return this.tx(() => {
+      const s = this.seat(seatId);
+      need(['held', 'accepted', 'payment_failed', 'waitlist'].includes(s.state), 'A paid seat has to be refunded, not released.');
+      this.run(`UPDATE seats SET state = 'released', hold_until = NULL WHERE id = ?`, seatId);
+      this.note(`group:${s.group_id}`, `Seat ${seatId} released.`);
+    });
+  }
+  refund(seatId) {
+    return this.tx(() => {
+      const s = this.seat(seatId);
+      need(s.state === 'paid', 'Only a paid seat can be refunded.');
+      this.run(`UPDATE seats SET state = 'refunded', credits = 0 WHERE id = ?`, seatId);
+      this.note(`group:${s.group_id}`, `Seat ${seatId} refunded.`);
+    });
+  }
+  transfer(seatId, toGroup, { consent } = {}) {
+    return this.tx(() => {
+      const s = this.seat(seatId);
+      const to = this.group(toGroup);
+      need(s.state === 'paid', 'Only a paid seat can be moved to another group.');
+      need(consent === true, 'The family has to agree to the other group first.');
+      need(to.id !== s.group_id && to.state !== 'cancelled', 'Choose another group.');
+      need(this.taken(toGroup) < MAX, 'That group is full.');
+      need(!this.get('SELECT 1 FROM seats WHERE group_id = ? AND request_id = ?', toGroup, s.request_id), 'They already have a place on that group’s list.');
+      this.run(`UPDATE seats SET state = 'moved' WHERE id = ?`, seatId);
+      this.run(`INSERT INTO seats (group_id, request_id, state, credits) VALUES (?,?,'paid',?)`, toGroup, s.request_id, s.credits);
+      this.note(`group:${s.group_id}`, `Seat ${seatId} moved to group ${toGroup}, with the family’s agreement.`);
+      this.note(`group:${toGroup}`, `Request ${s.request_id} joined from group ${s.group_id}, already paid.`);
+    });
+  }
+  /** The tutor can't make a session: set a replacement, or give each paid family a credit. */
+  cancelSession(sessionId, replacement) {
+    return this.tx(() => {
+      const s = this.get('SELECT * FROM sessions WHERE id = ?', sessionId);
+      need(s?.state === 'planned', 'That session isn’t planned.');
+      const g = this.group(s.group_id);
+      if (replacement) {
+        need(replacement > this.iso(), 'That time has passed.');
+        need(!this.clash(g.tutor, replacement, LESSON, { session: sessionId }), 'That overlaps something the tutor already has here.');
+        this.run('UPDATE sessions SET starts = ? WHERE id = ?', replacement, sessionId);
+        this.note(`group:${g.id}`, `Session moved from ${s.starts} to ${replacement}.`);
+      } else {
+        this.run(`UPDATE sessions SET state = 'cancelled' WHERE id = ?`, sessionId);
+        this.run(`UPDATE seats SET credits = credits + 1 WHERE group_id = ? AND state = 'paid'`, g.id);
+        this.note(`group:${g.id}`, `Session on ${s.starts} cancelled. One credit restored to each paid family.`);
+      }
+    });
+  }
+
+  /* Evidence for the 30-day checkpoint */
+  doubleBookings() {
+    const busy = [
+      ...this.all('SELECT tutor, starts, minutes FROM slots WHERE request_id IS NOT NULL'),
+      ...this.all(`SELECT g.tutor, s.starts, ${LESSON} minutes FROM sessions s JOIN groups g ON g.id = s.group_id WHERE s.state = 'planned' AND g.state <> 'cancelled'`),
+    ].sort((a, b) => a.starts.localeCompare(b.starts));
+    let n = 0;
+    busy.forEach((x, i) => { for (const y of busy.slice(i + 1)) if (x.tutor === y.tutor && Date.parse(y.starts) < Date.parse(x.starts) + x.minutes * 6e4) n++; });
+    return n;
+  }
+  results() {
+    this.sweep();
+    const rows = this.all(`SELECT course, stage, advice FROM requests WHERE closed IS NULL OR closed <> 'not a fit'`);
+    const reached = (list, stage) => list.filter((r) => STAGES.indexOf(r.stage) >= STAGES.indexOf(stage)).length;
+    const funnel = (list) => ({ enquiries: list.length, attended: list.filter((r) => r.advice).length, paid: reached(list, 'paid'), returned: reached(list, 'returned') });
+    const out = {
+      all: funnel(rows),
+      byCourse: Object.fromEntries(COURSES.map((c) => [c, funnel(rows.filter((r) => r.course === c))])),
+      minutes: this.get('SELECT COALESCE(SUM(minutes),0) n FROM requests').n,
+      doubleBookings: this.doubleBookings(),
+      groups: this.all('SELECT * FROM groups ORDER BY id').map((g) => ({ ...g, matched: this.count(g.id, 'accepted', 'paid', 'payment_failed') })),
+    };
+    out.ready = out.all.enquiries >= 10;
+    out.passed = out.ready && out.doubleBookings === 0 && out.all.returned >= 2;
+    return out;
+  }
+}
