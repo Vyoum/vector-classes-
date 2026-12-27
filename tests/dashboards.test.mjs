@@ -86,7 +86,7 @@ for (const [where, make] of [['database', (q) => databaseStore(q.db)], ['memory'
     room.attend('one', 'event-1', a, 'missed'); room.attend('one', 'event-1', a, 'here'); refused(() => room.attend('two', 'event-1', a, 'here'), /isn’t on your calendar/);
     room.share('one', a, { title: 'mine', url: 'https://example.com/a', what: 'Notes' }); room.share('one', null, { title: 'all', url: 'https://example.com/b', what: 'Notes' }); room.share('two', null, { title: 'other', url: 'https://example.com/c', what: 'Notes' });
     assert.deepEqual(room.library(a).map((r) => r.title), ['all', 'mine']); assert.deepEqual(room.library(b), []);
-    assert.deepEqual(room.progress(a), { attended: 1, lessons: 1, attendance: 100, handed: 1, set: 1, tests: 1, average: 50 });
+    assert.deepEqual(room.progress(a), { roll: ['here'], attended: 1, lessons: 1, attendance: 100, handed: 1, set: 1, tests: 1, average: 50 });
   });
 }
 test('a typed test is read carefully, and links must be https', () => {

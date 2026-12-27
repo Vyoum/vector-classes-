@@ -194,6 +194,7 @@ export class Classroom {
     const percent = (a, b) => (b ? Math.round((100 * a) / b) : null);
     const sum = (list, f) => list.reduce((n, x) => n + f(x), 0);
     return {
+      roll: here.map((a) => a.state),
       attended: here.filter((a) => a.state === 'here').length, lessons: here.length,
       attendance: percent(here.filter((a) => a.state === 'here').length, here.length),
       handed: work.filter((h) => h.state !== 'set').length, set: work.length,

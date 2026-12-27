@@ -2,7 +2,7 @@ import { boards } from '../../courses.mjs';
 import { aside, example, frac, next, note, part, slip, work } from '../layout.mjs';
 
 const list = (id, subject) => boards.find((b) => b.id === id).courses.filter((c) => c[1] === subject).map((c) => c[0].replace(/^(CBSE|ICSE|ISC|GCSE|A level|VCE|NSW HSC|NSW) /, '')).join('<br>');
-const row = (id, name, classes, page) => `<tr><th scope="row"><a href="${page}.html">${name}</a></th><td>${classes}</td>${['physics', 'chemistry', 'maths'].map((s) => `<td>${list(id, s)}</td>`).join('')}</tr>`;
+const row = (id, name, classes, page) => `<tr><th scope="row"><a href="${page}.html">${name}</a></th><td>${classes}</td>${[['physics', 'Physics'], ['chemistry', 'Chemistry'], ['maths', 'Maths']].map(([s, n]) => `<td data-l="${n}">${list(id, s)}</td>`).join('')}</tr>`;
 
 export const hub = () => ({
   id: 'boards', nav: 'boards', title: 'Boards and classes',

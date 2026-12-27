@@ -4,7 +4,7 @@ import { MAX, MIN, PARTNER_STAGES } from './queue.mjs';
 import { ZONES, show } from './time.mjs';
 import * as write from './messages.mjs';
 import { rolls } from '../public/js/roll.js';
-import { button, counts, esc, page, pick, tick } from './shell.mjs';
+import { button, counts, door, esc, page, pick, tick } from './shell.mjs';
 import { calendar } from './calendar.mjs';
 
 export { page };
@@ -20,7 +20,7 @@ const seat = { held: 'Held', accepted: 'Accepted', paid: 'Paid', payment_failed:
 const groupState = { gathering: 'Gathering families', collecting: 'Collecting payment', running: 'Going ahead', cancelled: 'Cancelled' };
 const log = (rows) => `<h2>History</h2><ul class="log">${rows.map((l) => `<li><time>${esc(show(l.at, ZONES.Sydney))}</time> ${esc(l.what.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, (t) => `${show(t, ZONES.Sydney)}`))}</li>`).join('')}</ul>`;
 
-export const login = (error) => page('Log in', `<form method="post" action="/desk/login" class="box"><label>Desk key<input type="password" name="key" autocomplete="current-password" required autofocus></label><button>Log in</button></form>`, { error, open: false });
+export const login = (error) => door('The desk', 'desk', 'Desk key', 'Log in', ['For whoever runs bookings. Families and teachers have their own logins.', 'You’ll be signed out after eight hours.'], error);
 
 /** Everyone's calendar, or one teacher's, with their key. */
 export function deskCalendar(q, tutors, params, opt = {}) {
@@ -33,8 +33,8 @@ export function deskCalendar(q, tutors, params, opt = {}) {
 
 export function requests(q, opt) {
   const rows = q.all('SELECT * FROM requests ORDER BY closed IS NOT NULL, id DESC');
-  const table = (list) => `<div class="scroll"><table><tr><th>Family</th><th>Course</th><th>Wants</th><th>Where it’s up to</th></tr>${list.map((r) => `<tr><td><a href="/desk/request/${r.id}">${esc(r.name)}</a></td><td>${esc(r.course)}, ${esc(r.year)}</td><td>${r.kind === 'demo' ? 'Demo' : 'Small group'}</td><td><span class="tag ${r.stage}">${r.closed ? `Closed: ${esc(r.closed)}` : stage[r.stage]}</span></td></tr>`).join('')}</table></div>`;
-  return page('Requests', rows.length ? `${counts([['new', rows.filter((r) => r.stage === 'new' && !r.closed).length], ['open', rows.filter((r) => !r.closed).length], ['in all', rows.length]])}${table(rows)}` : '<p class="box">No requests yet.</p>', { here: 'Requests', ...opt });
+  const table = (list) => `<div class="scroll"><table class="cards"><tr><th>Family</th><th>Course</th><th>Wants</th><th>Where it’s up to</th></tr>${list.map((r) => `<tr><td><a href="/desk/request/${r.id}">${esc(r.name)}</a></td><td>${esc(r.course)}, ${esc(r.year)}</td><td>${r.kind === 'demo' ? 'Demo' : 'Small group'}</td><td><span class="tag ${r.stage}">${r.closed ? `Closed: ${esc(r.closed)}` : stage[r.stage]}</span></td></tr>`).join('')}</table></div>`;
+  return page('Requests', rows.length ? `${counts([['New', rows.filter((r) => r.stage === 'new' && !r.closed).length], ['Open', rows.filter((r) => !r.closed).length], ['In all', rows.length]])}${table(rows)}` : '<p class="box">No requests yet.</p>', { here: 'Requests', ...opt });
 }
 
 export function request(q, id, tutors, retentionDays, opt = {}) {
@@ -71,14 +71,14 @@ export function slots(q, tutors, opt) {
   const rows = q.all('SELECT s.*, r.name FROM slots s LEFT JOIN requests r ON r.id = s.request_id WHERE s.starts > ? ORDER BY s.starts', q.iso());
   return page('Slots', `<div class="cols"><div><h2>Add a slot</h2><form method="post" action="/desk/slots" class="box">${pick('tutor', 'Tutor', tutors.map((t) => [t.id, t.name]))}<label>Date and time<input type="datetime-local" name="starts" required></label>${zonePick}<label>Minutes<input type="number" name="minutes" value="50" min="10" max="180" required></label><button>Add slot</button></form></div>
 <div><h2>Before you add one</h2><p>Only add times kept for Vector Classes. This page can’t see the tutor’s outside calendars, so you’ll be asked to check them again before confirming a family.</p></div></div>
-<h2>Coming up</h2>${rows.length ? `<div class="scroll"><table><tr><th>When</th><th>Tutor</th><th>Status</th><th></th></tr>${rows.map((s) => `<tr><td>${times(s.starts)}</td><td>${esc(tutors.find((t) => t.id === s.tutor)?.name ?? s.tutor)}</td><td>${s.request_id ? `<a href="/desk/request/${s.request_id}">${esc(s.name)}</a>` : '<span class="tag">Open</span>'}</td><td>${s.request_id ? '' : button(`/desk/slots/${s.id}/remove`, 'Remove', '', true)}</td></tr>`).join('')}</table></div>` : '<p class="box">No slots yet.</p>'}`, { here: 'Slots', ...opt });
+<h2>Coming up</h2>${rows.length ? `<div class="scroll"><table class="cards"><tr><th>When</th><th>Tutor</th><th>Status</th><th></th></tr>${rows.map((s) => `<tr><td>${times(s.starts)}</td><td>${esc(tutors.find((t) => t.id === s.tutor)?.name ?? s.tutor)}</td><td>${s.request_id ? `<a href="/desk/request/${s.request_id}">${esc(s.name)}</a>` : '<span class="tag">Open</span>'}</td><td>${s.request_id ? '' : button(`/desk/slots/${s.id}/remove`, 'Remove', '', true)}</td></tr>`).join('')}</table></div>` : '<p class="box">No slots yet.</p>'}`, { here: 'Slots', ...opt });
 }
 
 export function groups(q, tutors, opt) {
   q.sweep();
   const rows = q.all('SELECT * FROM groups ORDER BY id DESC');
   const next = [1, 2, 3, 4].map((i) => `<label>Session ${i}<input type="datetime-local" name="starts" required></label>`).join('');
-  return page('Groups', `${rows.length ? `<div class="scroll"><table><tr><th>Topic</th><th>Course</th><th>Seats taken</th><th>Status</th></tr>${rows.map((g) => `<tr><td><a href="/desk/group/${g.id}">${esc(g.topic)}</a></td><td>${esc(g.course)}, ${esc(g.year)}</td><td>${rolls(q.taken(g.id))} of ${MAX}</td><td><span class="tag">${groupState[g.state]}</span></td></tr>`).join('')}</table></div>` : '<p class="box">No groups yet.</p>'}
+  return page('Groups', `${rows.length ? `<div class="scroll"><table class="cards"><tr><th>Topic</th><th>Course</th><th>Seats taken</th><th>Status</th></tr>${rows.map((g) => `<tr><td><a href="/desk/group/${g.id}">${esc(g.topic)}</a></td><td>${esc(g.course)}, ${esc(g.year)}</td><td>${rolls(q.taken(g.id))} of ${MAX}</td><td><span class="tag">${groupState[g.state]}</span></td></tr>`).join('')}</table></div>` : '<p class="box">No groups yet.</p>'}
 <h2>Set up a group</h2><form method="post" action="/desk/groups" class="box"><div class="cols"><div><label>Topic<input name="topic" maxlength="80" required></label>${pick('course', 'Course', COURSES)}${pick('year', 'Class', YEARS)}${pick('tutor', 'Tutor', tutors.map((t) => [t.id, t.name]))}<label>Price, as families will read it<input name="price" maxlength="80" required></label></div><div>${next}${zonePick}</div></div><button>Set up group</button></form>`, { here: 'Groups', ...opt });
 }
 
@@ -107,18 +107,18 @@ export function group(q, id, tutors, opt) {
   const accepted = q.count(id, 'accepted');
   const paid = q.count(id, 'paid');
   return page(g.topic, `<p>${esc(g.course)}, ${esc(g.year)}, with ${esc(tutor)}. ${esc(g.price)}. <span class="tag">${groupState[g.state]}</span></p>
-<div class="box big"><div><b>${rolls(q.taken(id))} of ${MAX}</b>seats taken</div><div><b>${rolls(accepted + paid)}</b>accepted, needs ${MIN}</div><div><b>${rolls(paid)}</b>paid</div><div><b>${rolls(q.count(id, 'waitlist'))}</b>waiting</div></div>
-${short ? `<p class="err">The payment deadline has passed with fewer than ${MIN} families paid. Ask each paid family whether they want a refund or another group. Nobody moves without agreeing.</p>` : ''}
-<h2>Families</h2><p>Keep this list private. Families in a group don’t see each other’s names from us.</p>${seats.length ? `<div class="scroll"><table><tr><th>Family</th><th>Seat</th><th>What next</th></tr>${seats.map((s) => `<tr><td><a href="/desk/request/${s.request_id}">${esc(s.name)}</a>${s.credits ? `<br>${s.credits} credit${s.credits > 1 ? 's' : ''}` : ''}</td><td><span class="tag ${s.state}">${seat[s.state]}</span>${s.hold_until ? `<br>until ${esc(show(s.hold_until, ZONES.Sydney))}` : ''}</td><td>${acts(s)}${mails(s)}</td></tr>`).join('')}</table></div>` : '<p class="box">Nobody yet. Open a request to offer a seat.</p>'}
+${counts([['Seats taken', q.taken(id), ` of ${MAX}`], [`Accepted, needs ${MIN}`, accepted + paid], ['Paid', paid], ['Waiting', q.count(id, 'waitlist')]])}
+${short ? `<p class="err-box">The payment deadline has passed with fewer than ${MIN} families paid. Ask each paid family whether they want a refund or another group. Nobody moves without agreeing.</p>` : ''}
+<h2>Families</h2><p>Keep this list private. Families in a group don’t see each other’s names from us.</p>${seats.length ? `<div class="scroll"><table class="cards"><tr><th>Family</th><th>Seat</th><th>What next</th></tr>${seats.map((s) => `<tr><td><a href="/desk/request/${s.request_id}">${esc(s.name)}</a>${s.credits ? `<br>${s.credits} credit${s.credits > 1 ? 's' : ''}` : ''}</td><td><span class="tag ${s.state}">${seat[s.state]}</span>${s.hold_until ? `<br>until ${esc(show(s.hold_until, ZONES.Sydney))}` : ''}</td><td>${acts(s)}${mails(s)}</td></tr>`).join('')}</table></div>` : '<p class="box">Nobody yet. Open a request to offer a seat.</p>'}
 ${g.state === 'gathering' ? `<h2>Ask for payment</h2>${accepted >= MIN ? button(`/desk/group/${id}/collect`, 'Ask for payment', `<label>Pay by<input type="datetime-local" name="payBy" required></label>${zonePick}`) : `<p>This opens once ${MIN} families have accepted all four dates.</p>`}` : ''}
 ${g.state === 'collecting' ? `<h2>Go ahead</h2><p>Payment is due ${esc(show(g.pay_by, ZONES.Sydney))}.</p>${paid >= MIN ? button(`/desk/group/${id}/start`, 'Group goes ahead') : `<p>This opens once ${MIN} families have paid.</p>`}` : ''}
-<h2>Sessions</h2><div class="scroll"><table><tr><th>When</th><th>If the tutor can’t make it</th></tr>${sessions.map((s) => `<tr><td>${times(s.starts)}</td><td>${s.state === 'cancelled' ? 'Cancelled, credits restored' : g.state === 'cancelled' ? '' : button(`/desk/session/${s.id}/replace`, 'Set new date', `<label>New date<input type="datetime-local" name="starts" required></label>${zonePick}`, true) + button(`/desk/session/${s.id}/cancel`, 'Cancel and restore credits', '', true)}</td></tr>`).join('')}</table></div>
+<h2>Sessions</h2><div class="scroll"><table class="cards"><tr><th>When</th><th>If the tutor can’t make it</th></tr>${sessions.map((s) => `<tr><td>${times(s.starts)}</td><td>${s.state === 'cancelled' ? 'Cancelled, credits restored' : g.state === 'cancelled' ? '' : button(`/desk/session/${s.id}/replace`, 'Set new date', `<label>New date<input type="datetime-local" name="starts" required></label>${zonePick}`, true) + button(`/desk/session/${s.id}/cancel`, 'Cancel and restore credits', '', true)}</td></tr>`).join('')}</table></div>
 ${g.state !== 'cancelled' ? `<h2>Cancel the group</h2>${button(`/desk/group/${id}/cancel`, 'Cancel group', tick('sure', 'Every paid family has been refunded or moved.'), true)}` : ''}${log(q.history(`group:${id}`))}`, { here: 'Groups', ...opt });
 }
 
 export function partners(q, opt) {
   const rows = q.partners();
-  return page('Partners', `<p>Teachers who’ve applied through the website.</p>${rows.length ? `${counts([['new', rows.filter((p) => p.stage === 'new').length], ['in conversation', rows.filter((p) => p.stage === 'talking').length], ['accepted', rows.filter((p) => p.stage === 'accepted').length]])}<div class="scroll"><table><tr><th>Teacher</th><th>Subjects</th><th>Based in</th><th>Children check</th><th>Status</th></tr>${rows.map((p) => `<tr><td><a href="/desk/partner/${p.id}">${esc(p.name)}</a></td><td>${esc(p.subjects)}</td><td>${esc(p.base)}</td><td>${esc(p.wwcc)}</td><td><span class="tag ${p.stage}">${partnerStage[p.stage]}</span></td></tr>`).join('')}</table></div>` : '<p class="box">No applications yet.</p>'}`, { here: 'Partners', ...opt });
+  return page('Partners', `<p>Teachers who’ve applied through the website.</p>${rows.length ? `${counts([['New', rows.filter((p) => p.stage === 'new').length], ['In conversation', rows.filter((p) => p.stage === 'talking').length], ['Accepted', rows.filter((p) => p.stage === 'accepted').length]])}<div class="scroll"><table class="cards"><tr><th>Teacher</th><th>Subjects</th><th>Based in</th><th>Children check</th><th>Status</th></tr>${rows.map((p) => `<tr><td><a href="/desk/partner/${p.id}">${esc(p.name)}</a></td><td>${esc(p.subjects)}</td><td>${esc(p.base)}</td><td>${esc(p.wwcc)}</td><td><span class="tag ${p.stage}">${partnerStage[p.stage]}</span></td></tr>`).join('')}</table></div>` : '<p class="box">No applications yet.</p>'}`, { here: 'Partners', ...opt });
 }
 
 export function partner(q, id, retentionDays, opt) {
@@ -138,7 +138,7 @@ export function results(q, opt) {
   const r = q.results();
   const row = (name, f) => `<tr><td>${name}</td><td>${rolls(f.enquiries)}</td><td>${rolls(f.attended)}</td><td>${rolls(f.paid)}</td><td>${rolls(f.returned)}</td></tr>`;
   const verdict = !r.ready ? `${r.all.enquiries} of about 10 enquiries so far. It’s too early to judge.` : r.passed ? 'The checkpoint is met: no double bookings, and at least two learners came back.' : `The checkpoint isn’t met yet: ${[r.doubleBookings && `${r.doubleBookings} double bookings`, r.all.returned < 2 && `${r.all.returned} learners came back, and it needs 2`].filter(Boolean).join('; ')}.`;
-  return page('Results', `<p class="box">${verdict}</p><div class="box big"><div><b>${rolls(r.doubleBookings)}</b>double bookings here</div><div><b>${rolls(r.minutes)}</b>admin minutes</div><div><b>${rolls(r.groups.reduce((m, g) => Math.max(m, g.matched), 0))}</b>most learners matched in one group</div></div>
-<h2>From enquiry to second lesson</h2><div class="scroll"><table><tr><th></th><th>Enquiries</th><th>Demo attended</th><th>First lesson paid</th><th>Second lesson</th></tr>${row('<b>All</b>', r.all)}${Object.entries(r.byCourse).filter(([, f]) => f.enquiries).map(([c, f]) => row(esc(c), f)).join('')}</table></div>
+  return page('Results', `<p class="lede">${verdict}</p>${counts([['Double bookings', r.doubleBookings], ['Admin minutes', r.minutes], ['Most in one group', r.groups.reduce((m, g) => Math.max(m, g.matched), 0)]])}
+<h2>From enquiry to second lesson</h2><div class="scroll" tabindex="0" role="region" aria-label="From enquiry to second lesson"><table class="cards"><tr><th></th><th>Enquiries</th><th>Demo attended</th><th>First lesson paid</th><th>Second lesson</th></tr>${row('<b>All</b>', r.all)}${Object.entries(r.byCourse).filter(([, f]) => f.enquiries).map(([c, f]) => row(esc(c), f)).join('')}</table></div>
 <p>Requests closed as “not a fit” aren’t counted. Small-group families can pay without a demo. Double bookings are the ones this desk can see, so record any clash with an outside platform yourself.</p>`, { here: 'Results', ...opt });
 }

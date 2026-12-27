@@ -2,12 +2,11 @@
 // forms to add, move or cancel. It only draws what it's given; the rules are in queue.mjs.
 // No Node features here: the preview runs this same file in the browser.
 import { rolls } from '../public/js/roll.js';
-import { counts, esc, options, page, tick } from './shell.mjs';
+import { counts, door, esc, options, page, tick } from './shell.mjs';
 import { ZONES, addDays, show, wall } from './time.mjs';
 
 const KIND = { lesson: 'One-to-one lesson', group: 'Small group', demo: 'Demo', meeting: 'Meeting', open: 'Open for a demo' };
 const CLOCK = { India: 'India', London: 'London', Sydney: 'Sydney and Melbourne', Brisbane: 'Brisbane' };
-const HOUR = 66; // pixels, as in the styles below
 
 /** Read the page's address. Anything odd falls back to this week, on India's clock. */
 export function readParams(p, now) {
@@ -87,7 +86,7 @@ export function calendar({ me = null, pupil = null, tutors, entries, students, l
   const course = (e) => (e.kind === 'lesson' || e.kind === 'demo' ? who[e.people[0]]?.course ?? '' : '');
   const entry = (e, style = '', long = 60) => {
     const more = [course(e), !tutor && `${pupil ? 'With ' : ''}${teacher(e.tutor)}`, e.state === 'unsure' && 'Not confirmed yet'].filter(Boolean).join(', ');
-    return `<a class="ev ${e.kind}${student && !theirs(e) ? ' aside' : ''}${e.starts < iso ? ' past' : ''}${long < 40 ? ' short' : ''}${at.item === e.key ? ' on' : ''}"${style ? ` style="${style}"` : ''} href="${link({ item: e.key })}#item"><b>${esc(title(e))}</b><time datetime="${e.starts}">${clockTime(e.starts, zone)}<i> to ${clockTime(end(e), zone)}</i></time>${more ? `<small>${esc(more)}</small>` : ''}</a>`;
+    return `<a class="ev ${e.kind}${student && !theirs(e) ? ' aside' : ''}${e.starts < iso ? ' past' : ''}${long < 40 ? ' short' : ''}${long < 25 ? ' tiny' : ''}${at.item === e.key ? ' on' : ''}"${style ? ` style="${style}"` : ''} href="${link({ item: e.key })}#item"><b>${esc(title(e))}</b><time datetime="${e.starts}">${clockTime(e.starts, zone)}<i> to ${clockTime(end(e), zone)}</i></time>${more ? `<small>${esc(more)}</small>` : ''}</a>`;
   };
 
   const first = view === 'week' ? monday(at.day) : monday(`${at.day.slice(0, 7)}-01`);
@@ -100,7 +99,7 @@ export function calendar({ me = null, pupil = null, tutors, entries, students, l
   const teaching = inView.filter((e) => e.kind !== 'meeting' && e.kind !== 'open');
   const meetings = inView.filter((e) => e.kind === 'meeting');
 
-  const head = (d) => `<h2${d === today ? ' class="today"' : ''}><span>${nice(d, { weekday: 'short' })}</span> <b>${Number(d.slice(8))}</b><span class="long"> ${nice(d, { month: 'long' })}</span>${d === today ? '<span class="off"> (today)</span>' : ''}</h2>`;
+  const head = (d) => `<h2${d === today ? ' class="today"' : ''}><span>${nice(d, { weekday: 'short' })}</span> <b>${Number(d.slice(8))}${d === today ? '<svg viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true"><path d="M22 9C44 0 90 3 96 27C100 49 68 58 43 57C15 56 1 43 5 26C9 11 33 3 63 6"/></svg>' : ''}</b><span class="long"> ${nice(d, { month: 'long' })}</span>${d === today ? '<span class="off"> (today)</span>' : ''}</h2>`;
   let grid;
   if (view === 'week') {
     const all = days.flatMap((d) => byDay[d]);
@@ -146,19 +145,19 @@ export function calendar({ me = null, pupil = null, tutors, entries, students, l
     ];
     const people = e.people.filter((p) => who[p]);
     item = `<section class="item" id="item"><h2>${esc(title(e))}</h2>${e.state === 'cancelled' ? '<p><b>Cancelled.</b></p>' : e.state === 'unsure' ? '<p>This group isn’t confirmed yet.</p>' : ''}<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}${people.length ? `<dt>${people.length > 1 ? 'Students' : 'Student'}</dt><dd>${people.map((p) => `<a href="${link({ student: p, item: '' })}">${esc(who[p].name)}</a>`).join(', ')}</dd>` : ''}</dl>
-${mine && e.state === 'planned' && e.starts > iso ? `<details><summary>Move it</summary><form method="post" action="${base}/move">${back}<input type="hidden" name="id" value="${id}">${field(`New date and time, ${CLOCK[clock]}`, 'starts', 'datetime-local', `value="${wall(new Date(e.starts), zone)}" required`)}${s ? tick('agreed', 'The family has agreed to the new time.') : ''}<button>Move ${word}</button></form></details>
-<details><summary>Cancel it</summary><form method="post" action="${base}/cancel">${back}<input type="hidden" name="id" value="${id}">${e.series ? '<label class="tick"><input type="checkbox" name="later" value="yes"> Cancel every later one in this weekly run too.</label>' : ''}${s ? tick('told', 'I’ve told the family.') : ''}<button>Cancel ${word}</button></form></details>`
-    : !mine && me ? `<p class="fine">${other(e) ? 'Only their teacher can change this.' : e.kind === 'open' ? 'Families can ask for this time.' : 'The booking desk changes this one.'}</p>` : ''}${extra(e, s)}<p><a href="${link({})}">Close</a></p></section>`;
+${mine && e.state === 'planned' && e.starts > iso ? `<details class="more"><summary>Move it</summary><form method="post" action="${base}/move">${back}<input type="hidden" name="id" value="${id}">${field(`New date and time, ${CLOCK[clock]}`, 'starts', 'datetime-local', `value="${wall(new Date(e.starts), zone)}" required`)}${s ? tick('agreed', 'The family has agreed to the new time.') : ''}<button>Move ${word}</button></form></details>
+<details class="more"><summary>Cancel it</summary><form method="post" action="${base}/cancel">${back}<input type="hidden" name="id" value="${id}">${e.series ? '<label class="tick"><input type="checkbox" name="later" value="yes"> <span>Cancel every later one in this weekly run too.</span></label>' : ''}${s ? tick('told', 'I’ve told the family.') : ''}<button>Cancel ${word}</button></form></details>`
+    : !mine && me ? `<p class="fine">${other(e) ? 'Only their teacher can change this.' : e.kind === 'open' ? 'Families can ask for this time.' : 'The booking desk changes this one.'}</p>` : ''}${extra(e, s)}<p class="go"><a href="${link({})}">Close</a></p></section>`;
   }
 
-  const list = `<nav class="who" aria-label="Students"><h2>Students</h2><ul><li><a href="${link({ student: '' })}"${on(!student)}>Everyone</a></li>${listed.map((s) => `<li><a href="${link({ student: s.id })}"${on(s === student)}>${esc(s.name)}<small>${esc(s.course)}</small></a></li>`).join('')}</ul></nav>`;
+  const list = `<nav class="who" aria-label="Students"><h2>Students</h2><ul><li><a href="${link({ student: '' })}"${on(!student)}><span>Everyone</span></a></li>${listed.map((s) => `<li><a href="${link({ student: s.id })}"${on(s === student)}><span>${esc(s.name)}</span><small>${esc(s.course)}</small></a></li>`).join('')}</ul></nav>`;
   const f = filled;
-  const add = `<details class="add"${f.kind ? ' open' : ''}><summary>Add a lesson or meeting</summary><form method="post" action="${base}/add">${back}
+  const add = `<details class="more add"${f.kind ? ' open' : ''}><summary>Add a lesson or meeting</summary><form method="post" action="${base}/add">${back}
 ${choose('What is it?', 'kind', [['lesson', 'One-to-one lesson'], ['meeting', 'Meeting']], f.kind)}${me ? '' : choose('Teacher', 'who', tutors.map((t) => [t.id, t.name]), f.who ?? tutor?.id)}
 ${choose('Student', 'student', [['', 'No student (meetings only)'], ...students.map((s) => [s.id, `${s.name}, ${s.course}`])], String(f.student ?? student?.id ?? ''))}
 ${field('What the meeting’s about', 'title', 'text', `maxlength="80" value="${esc(f.title)}"`)}${field(`Date and time, ${CLOCK[clock]}`, 'starts', 'datetime-local', `value="${esc(f.starts)}" required`)}
 ${field('Minutes', 'minutes', 'number', `min="10" max="180" value="${esc(f.minutes ?? 50)}" required`)}${choose('Repeat', 'weeks', [['1', 'Just once'], ...[2, 4, 6, 8, 10, 12].map((n) => [String(n), `Weekly, ${n} times`])], f.weeks)}
-<p class="fine">Weekly lessons stay at the same time on the student’s clock when daylight saving changes.</p>${agree}> The family has agreed, if a student’s involved.</label><button>Add to calendar</button></form></details>`;
+<p class="fine">Weekly lessons stay at the same time on the student’s clock when daylight saving changes.</p>${agree}> <span>The family has agreed, if a student’s involved.</span></label><button>Add to calendar</button></form></details>`;
 
   /* One student's whole schedule, past and future */
   let whole = '';
@@ -168,39 +167,16 @@ ${field('Minutes', 'minutes', 'number', `min="10" max="180" value="${esc(f.minut
     const line = (x) => `<tr${x.state === 'cancelled' ? ' class="gone"' : ''}><td><a href="${link({ item: x.key, day: wall(new Date(x.starts), zone).slice(0, 10) })}#item">${esc(show(x.starts, zone).replace(/,? [^ ]+$/, ''))}</a></td><td>${esc(show(x.starts, student.zone))}</td><td>${esc(other(x) || x.kind === 'demo' || x.kind === 'lesson' ? KIND[x.kind] : title(x))}${tutor && x.tutor === tutor.id ? '' : `, ${esc(teacher(x.tutor))}`}</td><td>${x.minutes} min</td><td>${status(x)}</td></tr>`;
     const next = rows.filter((x) => x.starts >= iso); const past = rows.filter((x) => x.starts < iso).reverse();
     const taught = (l) => l.filter((x) => x.kind !== 'meeting' && x.state !== 'cancelled');
-    whole = `<section class="whole"><h2>${esc(student.name)}’s whole schedule</h2><p>${esc(student.course)}, ${esc(student.year)}.${student.topic ? ` Asked about: ${esc(student.topic)}` : ''}</p>${counts([['lessons coming up', taught(next).length], ['lessons so far', taught(past).length], ['meetings', rows.filter((x) => x.kind === 'meeting' && x.state !== 'cancelled').length]])}
-<div class="scroll" tabindex="0" role="region" aria-label="Schedule"><table><tr><th>${CLOCK[clock]} time</th><th>Student’s clock</th><th>What</th><th>Length</th><th>Status</th></tr>${[...next, ...past].map(line).join('')}</table></div></section>`;
+    whole = `<section class="whole"><h2>${esc(student.name)}’s whole schedule</h2><p>${esc(student.course)}, ${esc(student.year)}.${student.topic ? ` Asked about: ${esc(student.topic)}` : ''}</p>${counts([['Lessons to come', taught(next).length], ['Lessons so far', taught(past).length], ['Meetings', rows.filter((x) => x.kind === 'meeting' && x.state !== 'cancelled').length]])}
+<div class="scroll" tabindex="0" role="region" aria-label="Schedule"><table class="cards"><tr><th>${CLOCK[clock]} time</th><th>Student’s clock</th><th>What</th><th>Length</th><th>Status</th></tr>${[...next, ...past].map(line).join('')}</table></div></section>`;
   }
 
   const own = pupil ? 'Schedule' : student ? `${student.name}’s calendar` : me || tutor ? `${(me ?? tutor).name}’s calendar` : 'Calendar';
   const pickTutor = me || pupil ? '' : `<nav class="clocks" aria-label="Teacher"><span>Calendar for</span>${[['', 'Everyone'], ...tutors.map((t) => [t.id, t.name])].map(([v, t]) => `<a href="${link({ tutor: v })}"${on(v === (tutor?.id ?? ''))}>${esc(t)}</a>`).join('')}</nav>`;
   const error = opt.error?.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, (t) => show(t, zone));
-  return page(own, `${pickTutor}${pupil ? '' : clocks}<div class="cal${pupil ? ' solo' : ''}"><div class="main">${bar}${counts([[`lessons this ${view}`, teaching.length], ['meetings', meetings.length], ['hours', hours([...teaching, ...meetings])]])}${empty}${grid}
+  return page(own, `${pickTutor}${pupil ? '' : clocks}<div class="cal${pupil ? ' solo' : ''}"><div class="main">${bar}${counts([[`Lessons this ${view}`, teaching.length], ['Meetings', meetings.length], ['Hours', hours([...teaching, ...meetings])]])}${empty}${grid}
 <p class="key" aria-label="Key"><span class="ev lesson">One-to-one</span><span class="ev group">Small group</span><span class="ev demo">Demo</span><span class="ev meeting">Meeting</span>${pupil ? '' : '<span class="ev open">Open slot</span>'}</p></div>${pupil && !item ? '' : `<aside>${item}${pupil ? '' : `${list}${add}`}</aside>`}</div>${whole}${foot}`,
-  { ...(me ? { brand: 'Vector Classes', out: '/teacher/logout' } : pupil ? { brand: 'Vector Classes', out: '/student/logout' } : {}), here: pupil ? 'Schedule' : 'Calendar', style: `${opt.extraCss ?? ''}${calendarCss}`, ...opt, error });
+  { ...(me ? { role: 'Teacher', out: '/teacher/logout' } : pupil ? { role: 'Student', look: 'pupil', out: '/student/logout' } : {}), here: pupil ? 'Schedule' : 'Calendar', ...opt, error });
 }
 
-export const teacherLogin = (error) => page('Your calendar', `<form method="post" action="/teacher/login" class="box"><label>Your key<input type="password" name="key" autocomplete="current-password" required autofocus></label><button>Open calendar</button></form><p>Vector Classes gives each teacher their own key. If you’ve lost yours, ask for a new one.</p>`, { error, open: false, brand: 'Vector Classes' });
-
-// Blue is the student's colour and red is the teacher's, as on the website: lessons are blue, meetings red.
-export const calendarCss = `
-header>div,main{max-width:1440px}main{padding-top:22px}.off{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.clocks,.bar p{display:flex;flex-wrap:wrap;gap:0 18px;align-items:center;margin:0}.clocks a,.bar a{color:inherit;display:inline-flex;align-items:center;min-height:44px;text-decoration:none}.clocks span{color:#595959}
-[aria-current=true]{font-weight:700;text-decoration:underline!important;text-decoration-thickness:2px!important;text-underline-offset:6px}
-.cal{display:grid;gap:28px;margin-top:10px}.main{min-width:0}.bar{display:flex;flex-wrap:wrap;gap:0 28px;align-items:center;border-top:1px solid #141414;padding-top:8px;margin-bottom:10px}.bar .span{font-size:24px;font-weight:600;letter-spacing:-.01em;margin-right:auto}.nothing{margin:18px 0}
-.ev{display:block;color:#1b3fa8;text-decoration:none;font-size:14px;line-height:1.25;padding:4px 7px;border:1px solid #1b3fa8;background:#fff;overflow:hidden}.ev b{display:block;overflow-wrap:anywhere}.ev small{display:block;font-size:13px}
-a.ev:hover b{text-decoration:underline}.ev.lesson{background:#1b3fa8;color:#fff}.ev.group{background:#e6ebf8}.ev.demo{border-style:dashed}.ev.meeting{color:#c4161c;border-color:#c4161c}.ev.open{color:#595959;border:1px dotted #595959}.ev.on{outline:3px solid #141414;outline-offset:1px;z-index:2}
-.ev.aside{border-style:dotted}.key{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;max-width:none}.key .ev{padding:3px 9px}
-.day h2{font-size:15px;font-weight:400;margin:0;padding:6px 7px}.day h2 b{font-size:20px;font-weight:600}.today b{display:inline-grid;place-items:center;min-width:1.7em;height:1.7em;margin:-.3em 0;border:2px solid #c4161c;border-radius:52% 48% 55% 45%}
-aside h2,.whole h2{font-size:19px;margin:0 0 6px}aside{min-width:0}.who ul{display:flex;overflow-x:auto;gap:0 20px}.who a{display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:6px 0;color:#1b3fa8;text-decoration:none;white-space:nowrap}.who small{font-size:13px;font-weight:400;color:#595959}
-aside section,aside details,aside nav{margin-bottom:22px}aside summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;gap:8px}aside summary:before{content:"+";font-size:22px;line-height:1}aside [open]>summary:before{content:"\\2013"}.item{border:2px solid #141414;padding:14px 16px;scroll-margin:12px}.item dl{grid-template-columns:96px 1fr;font-size:15px;margin-bottom:10px}.item details{margin:0}.fine{font-size:14px;color:#595959}
-.whole{margin-top:36px;border-top:1px solid #141414;padding-top:16px}.gone{color:#595959;text-decoration:line-through}.whole td:nth-child(-n+2){white-space:nowrap}
-@media (max-width:899px){.day.none,.day .off,.hours,.month .out{display:none}.day{border-bottom:1px solid #b9b9b9;padding:8px 0 12px}.day h2{padding-inline:0}.day .ev{margin-top:8px;padding:9px 12px;font-size:16px}.day .ev small{font-size:14px}.cal aside{order:-1}.cal aside:not(:has(.item)):not(:has(.add[open])){margin-bottom:-14px}aside section,aside details,aside nav{margin-bottom:8px}}
-@media (min-width:900px){
-.cal.solo{grid-template-columns:minmax(0,1fr)!important}.cal.solo:has(.item){grid-template-columns:280px minmax(0,1fr)!important}.week .ev i{display:none}
-.cal{grid-template-columns:230px minmax(0,1fr)}.cal aside{order:-1}.who ul{display:block;max-height:420px;overflow:auto}.who li{border-bottom:1px solid #dcdcdc}.who a{white-space:normal}
-.long{display:none}.week{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr))}.hours{padding-top:40px;font-size:13px;color:#595959}.hours span{display:block;height:${HOUR}px;transform:translateY(-.7em)}
-.week .day{border-left:1px solid #dcdcdc}.week .day h2{height:40px;white-space:nowrap}.lines{position:relative;height:calc(var(--rows)*${HOUR}px);border-bottom:1px solid #dcdcdc;background:repeating-linear-gradient(#dcdcdc 0 1px,#fff 1px ${HOUR}px)}
-.lines .ev{position:absolute;top:calc(var(--top)*${HOUR}px);height:calc(var(--long)*${HOUR}px);min-height:22px;left:calc(3px + (100% - 6px)*var(--lane)/var(--of));width:calc((100% - 6px)/var(--of) - 1px)}.lines .ev.short{padding-block:1px;white-space:nowrap}.lines .ev.short b{display:inline;margin-right:6px}.lines .ev.short small{display:none}
-.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid #dcdcdc;border-left:1px solid #dcdcdc}.month .day{min-height:112px;border:solid #dcdcdc;border-width:0 1px 1px 0;padding-bottom:6px}.month .out h2{color:#767676}.month .ev{margin:0 4px 4px;font-size:13px;padding:2px 6px}.month .ev i,.month .ev small{display:none}}
-.ev i{font-style:normal}`;
+export const teacherLogin = (error) => door('Your classes', 'teacher', 'Your key', 'Open my dashboard', ['Use the key Vector Classes gave you. Each teacher has their own.', 'You’ll see your own students, and nobody else’s.', 'Lost it? Ask for a new one. The old one stops working at once.'], error);

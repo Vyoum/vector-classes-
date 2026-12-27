@@ -1,0 +1,116 @@
+/* The signed-in pages: dashboards, desk and logins. They sit on top of styles.css and keep
+   its rules: black is print, blue is the student's pen, red is the teacher's. */
+.inside{font-size:1rem}
+.off{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.inside .logo{margin-right:auto}.logo small{font-weight:400;font-size:.9375rem;color:var(--soft);padding-left:.7rem;border-left:1px solid var(--hair)}
+.tabs{display:flex;gap:0 1.5rem}.tabs a{display:inline-flex;align-items:center;min-height:3rem;text-decoration:none;white-space:nowrap}.tabs a:hover{text-decoration:underline}
+.tabs a[aria-current]{font-weight:600;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.45em}
+.inside .top form{margin:0}.inside .top{gap:0 2rem}
+@media (max-width:67.99rem){.tabs{order:3;flex:1 0 calc(100% + 2*var(--side));overflow-x:auto;scrollbar-width:none;margin-inline:calc(-1*var(--side));padding-inline:var(--side);border-top:1px solid var(--hair)}}
+
+.inside main{padding-bottom:5rem;min-height:calc(100vh - 9rem)}.inside h1{font-size:clamp(2rem,1.35rem + 2.3vw,3.1rem);margin:clamp(1.75rem,4vw,3.25rem) 0 1.4rem}
+.inside main section{margin-top:0}
+.inside main h2{font-size:1.25rem;border-top:1px solid var(--line);padding-top:.95rem;margin:2.5rem 0 .75rem}.inside main section>h2:first-child{margin-top:0}
+.inside main section+section:not(.day,.item),.inside main .two+section,.inside main section+.two,.inside main .sheet+section,.inside main section+.sheet,.inside main .sheet+.two,.inside main .more+section,.inside main section+.more,.inside main .tally+.two,.inside main .tally+section,.inside main .sheet+.sheet{margin-top:2.75rem}
+.inside main p{max-width:42rem}.inside main p+p{margin-top:.75rem}.inside p.lede{font-size:1.125rem;margin-bottom:2rem}.go{margin-top:1.1rem}
+.soft,.inside small{color:var(--soft)}.text{white-space:pre-line;font-size:1.0625rem}
+@media (min-width:60rem){.inside main .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 3rem}.inside main .two>section+section{margin-top:0}.cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 3.5rem}}
+.inside main .two>section{min-width:0}
+@media (max-width:59.99rem){.inside main .two{display:block}.inside main .two>section+section{margin-top:2.75rem}}
+.cols>div>h2:first-child{margin-top:0!important}
+
+/* Figures in ruled boxes */
+.tally{display:inline-flex;flex-wrap:wrap;max-width:100%;border:1px solid var(--line);margin:0 0 .25rem}.tally div{padding:.6rem 1.1rem .5rem;min-width:7rem;flex:1 0 auto}.tally div+div{border-left:1px solid var(--line)}
+.tally dt{font-size:.9375rem;color:var(--soft);white-space:nowrap}.tally dd{font:1.85rem/1.25 var(--math);white-space:nowrap}
+@media (max-width:30rem){.tally{display:flex}.tally div{min-width:0;padding-inline:.75rem;flex:1 1 0}.tally dt{white-space:normal;line-height:1.25}}
+
+/* Numbered lines, like the questions on a paper */
+.qlist{list-style:none;counter-reset:q}.qlist li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.25rem 1.25rem;align-items:center;border-bottom:1px solid var(--hair);counter-increment:q}
+.qlist a{display:block;padding:.8rem 0;text-decoration:none}.qlist b{display:block;font-weight:600;overflow-wrap:anywhere}.qlist a:hover b{text-decoration:underline}.qlist a span{color:var(--soft);font-size:.9375rem}
+.qlist.numbered a{position:relative;padding-left:var(--no)}.qlist.numbered a:before{content:counter(q);position:absolute;left:0;font-weight:700}
+.aft{text-align:right;font-size:.9375rem;white-space:nowrap}.aft form{margin:0}.qlist .aft a{display:inline-flex;align-items:center;min-height:2.75rem;padding:0;text-decoration:underline;text-underline-offset:.25em}.qlist .aft a.btn{padding:.4rem 1.25rem;text-decoration:none}.hot{color:var(--red);font-weight:600!important}
+.leaders{list-style:none}.leaders li{display:flex;align-items:baseline;gap:.75rem;padding:.45rem 0}.leaders a{font-weight:600;text-decoration:none}.leaders a:hover{text-decoration:underline}.leaders i{flex:1;min-width:1rem;border-bottom:1.5px dotted var(--soft)}.leaders form{margin:0}.leaders span{text-align:right}
+
+/* Pens */
+.inside .student{font-size:1.4rem}.inside .student p{max-width:none;margin:0!important;overflow-wrap:anywhere}
+.inside .tutor{font-size:1.75rem;line-height:1.05;max-width:36rem;overflow-wrap:anywhere;white-space:pre-line}.by{font-size:.9375rem;color:var(--soft);margin-bottom:.35rem}
+.ring{position:relative;display:inline-block;padding:.1rem .8rem;color:var(--red);font:1.75rem/1.2 Pen,cursive;white-space:nowrap}.ring svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;max-width:none}.ring path{stroke:var(--red);stroke-width:1.8;vector-effect:non-scaling-stroke;stroke-linecap:round}
+.big-ring{font-size:3.4rem;padding:.05rem 1.5rem .15rem;margin:.25rem 0 1rem}.big-ring path{stroke-width:2.4}
+.pen-mark{display:inline-block;flex:none;width:1.6rem;height:1.4rem;vertical-align:-.25em}.pen-mark path{stroke:var(--red);stroke-width:2.6;stroke-linecap:round}
+.ok{display:flex;align-items:center;gap:.7rem;font-weight:600;margin:0 0 1.75rem;overflow-wrap:anywhere}.err-box{border:2px solid var(--red);padding:.9rem 1.1rem;font-weight:600;color:var(--red);margin:0 0 1.75rem}
+@media (prefers-reduced-motion:no-preference){.ok .pen-mark path,.big-ring path{stroke-dasharray:260;animation:draw .9s ease-out both}@keyframes draw{from{stroke-dashoffset:260}to{stroke-dashoffset:0}}}
+
+/* Student on the left, teacher in the margin */
+.side{margin-top:1.5rem}.side .tally{margin-bottom:1rem}
+@media (min-width:68rem){.inside:not(.wide) .sheet{display:grid;grid-template-columns:minmax(0,1fr) var(--margin);margin-right:calc(-1*(var(--margin) + 2.25rem))}.inside:not(.wide) .sheet>:first-child{margin-right:2.25rem}.inside:not(.wide) .side{margin-top:0;padding:1rem 1.25rem 0 .25rem;min-width:0}
+.inside main{padding-left:var(--side)}.inside.wide main{padding-right:var(--side);max-width:88rem}.inside.wide main:before{content:none}}
+
+/* Forms */
+.inside form{margin:0}.inside label,.inside legend{display:block;font-weight:600}.inside form>label,.inside form>fieldset,.inside form>.pair,.inside .cols label{margin-bottom:1.35rem}.inside .pair{gap:1.35rem 1.25rem}.inside .pair label{margin:0}
+.inside :is(input:not([type=checkbox],[type=radio]),select,textarea){display:block;width:100%;max-width:27rem;min-height:3rem;margin-top:.4rem;padding:.4rem .75rem;border:1px solid var(--line);border-radius:0;background-color:#fff;color:var(--ink);font:400 1.0625rem/1.4 var(--sans)}
+.inside select{appearance:none;-webkit-appearance:none;padding-right:2.4rem;background-image:linear-gradient(45deg,transparent 50%,#141414 50%),linear-gradient(-45deg,transparent 50%,#141414 50%);background-size:7px 7px;background-position:right 20px center,right 13px center;background-repeat:no-repeat}
+.inside textarea{max-width:none;resize:vertical}.inside textarea:is(.blue,.red){line-height:2.4rem;padding:0 .75rem;background:repeating-linear-gradient(#fff 0 calc(2.4rem - 1px),#c6c6c6 calc(2.4rem - 1px) 2.4rem) local}.inside textarea.blue{font:1.4rem/2.4rem Vic,cursive;color:var(--blue)}.inside textarea.red{font:1.75rem/2.4rem Pen,cursive;color:var(--red)}
+.inside :is(input,textarea)::placeholder{color:var(--soft)}
+.inside .tick{display:flex;gap:.75rem;align-items:flex-start;font-weight:400;padding:.35rem 0;cursor:pointer}.inside form>.tick{margin-bottom:.9rem}
+.tick input{appearance:none;-webkit-appearance:none;flex:none;width:1.5rem;height:1.5rem;margin:0;border:1px solid var(--line);background:#fff;cursor:pointer}.tick input:checked{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 13q3 2 5 6 4-11 12-16' fill='none' stroke='%23c4161c' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") center/112% no-repeat}
+.inside button{display:inline-flex;align-items:center;justify-content:center;min-height:2.9rem;padding:.4rem 1.25rem;background:var(--ink);color:#fff;border:1px solid var(--ink);border-radius:0;font:600 1rem/1.2 var(--sans);cursor:pointer}.inside button:hover{background:#fff;color:var(--ink)}
+.inside button.quiet{background:#fff;color:var(--ink)}.inside button.quiet:hover{background:var(--ink);color:#fff}.inside button.as-link{background:none;border:0;color:inherit;font-weight:400;padding:0;min-height:3rem;text-decoration:underline;text-underline-offset:.25em}
+.inside .btn{min-height:2.9rem;padding:.5rem 1.5rem;font-size:1rem}.inside a.btn:not(:hover){color:#fff}
+.more{border-block:1px solid var(--line)}.inside main section>.more{margin-top:1.75rem}.more>summary{display:flex;align-items:center;gap:.75rem;min-height:3.5rem;font-weight:600;cursor:pointer;list-style:none}.more>summary::-webkit-details-marker{display:none}.more>summary:before{content:"+";font:1.6rem/1 var(--math);width:1.1rem;text-align:center}.more[open]>summary:before{content:"\2212"}.more>:not(summary){margin:.25rem 0 1.5rem}.more+.more{border-top:0}
+pre{font:1.35rem/1.55 Vic,cursive;color:var(--blue);white-space:pre-wrap;margin:0}
+
+/* Next lesson */
+.next-up{border:1px solid var(--line);padding:1.5rem 1.6rem 1.6rem}.inside main .next-up h2{border:0;padding:0;margin:0;font-size:1rem;font-weight:400;color:var(--soft)}.when{font-size:clamp(1.7rem,1rem + 2.4vw,2.6rem);line-height:1.1;letter-spacing:-.018em;font-weight:500;margin:.35rem 0 .6rem;text-wrap:balance}.next-up .btn{margin-top:1.25rem;min-width:9rem}
+.inside:not(.wide) .margin .by{margin-bottom:.5rem}
+
+/* The report: ticks for lessons, boxes for homework, a ruler for tests */
+.report>div{display:grid;gap:.4rem 1.5rem;align-items:center;padding:1rem 0;border-bottom:1px solid var(--hair)}.report dt{font-weight:600}.report dd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem 1.5rem}@media (min-width:44rem){.report>div{grid-template-columns:11rem minmax(0,1fr)}}
+.ticks{display:flex;flex-wrap:wrap;gap:.35rem .3rem}.ticks .pen-mark{width:1.7rem;height:1.5rem}.ticks .pen-mark:nth-child(3n){rotate:-5deg}.ticks .pen-mark:nth-child(4n+1){rotate:4deg}.ticks u{display:grid;place-items:center;width:1.6rem;height:1.6rem;border:1px solid var(--line);text-decoration:none}.ticks u .pen-mark{width:1.5rem;height:1.3rem}
+.ruler{flex:1 1 15rem;max-width:25rem}.ruler path{stroke-width:1.1}.ruler .at{stroke:var(--red);stroke-width:2.6;stroke-linecap:round}.ruler text{font:12px var(--sans);stroke:none;fill:var(--soft)}
+
+/* Tests */
+.paper{list-style:none;counter-reset:q}.paper>li{counter-increment:q;padding:1.5rem 0;border-bottom:1px solid var(--hair)}.paper>li:first-child{border-top:1px solid var(--line)}.paper .ask,.paper legend.ask{display:block;position:relative;padding-left:var(--no);font-weight:400;font-size:1.125rem;white-space:pre-line;margin-bottom:.6rem}.paper .ask:before{content:counter(q);position:absolute;left:0;font-weight:700}
+.paper ul{list-style:none;margin:0 0 0 var(--no)}.letter{display:grid!important;grid-template-columns:2.6rem minmax(0,1fr) auto;align-items:center;min-height:3rem;font-weight:400!important;border-bottom:1px solid var(--hair);position:relative}.paper fieldset .letter{margin-left:var(--no);cursor:pointer}.letter b{display:grid;place-items:center;width:2.1rem;height:2.1rem;border:2px solid transparent;border-radius:50% 46% 52% 48%;margin-left:-.4rem}.letter input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.letter:hover input:not(:checked)+b{border-color:var(--hair)}.letter input:checked+b,.chose b{border-color:var(--blue);color:var(--blue);transform:rotate(-8deg)}.letter input:focus-visible+b{outline:3px solid var(--blue);outline-offset:3px}.paper+button{margin-top:1.75rem}
+
+/* The register */
+.roll-call{list-style:none}.roll-call li{display:flex;flex-wrap:wrap;gap:.4rem 1rem;align-items:center;justify-content:space-between;padding:.4rem 0}.roll-call form{display:flex}.inside .roll-call button{min-width:5.6rem;gap:.45rem}.roll-call button+button{border-left:0}.roll-call .pen-mark{width:1.25rem;height:1.1rem}.inside .roll-call button[aria-pressed=true]{color:var(--red)}.inside .roll-call button[aria-pressed=true]:hover{background:#fff}
+.block{border-bottom:1px solid var(--hair);padding:1rem 0}.block:first-of-type{padding-top:.25rem}
+
+/* Tables */
+.inside table{width:100%;border-collapse:collapse;border-top:1px solid var(--line)}.inside table th,.inside table td{text-align:left;vertical-align:top;padding:.8rem 1rem .8rem 0;border-bottom:1px solid var(--hair)}.inside th{font-weight:600;font-size:.9375rem}.inside td>a{font-weight:600}.inside td form{display:inline-block;margin:0 .5rem .5rem 0}.inside td button{min-height:2.75rem;padding:.3rem .9rem}
+@media (max-width:43.99rem){.cards tr:first-child{display:none}.cards tr{display:block;padding:1rem 0;border-bottom:1px solid var(--hair)}.inside .cards td{display:block;position:relative;border:0;padding:.2rem 0}.inside .cards td[data-l]{padding-left:8rem}.cards td[data-l]:before{content:attr(data-l);position:absolute;left:0;color:var(--soft);font-size:.9375rem}.inside .cards td:first-child{font-size:1.125rem}.cards td:empty{display:none}}
+.tag{font-weight:600;white-space:nowrap}.tag.new,.tag.payment_failed{color:var(--red)}.times,.log{list-style:none}.times li,.log li{padding:.2rem 0}.log time{color:var(--soft);font-size:.9375rem;margin-right:.5rem}.scroll:focus-visible{outline-offset:-3px}
+.box>dl,.item dl{display:grid;grid-template-columns:8.5rem minmax(0,1fr)}.box>dl>*,.item dl>*{padding:.6rem 0;border-bottom:1px solid var(--hair)}.box dt,.item dt{font-weight:600}.box dd,.item dd{overflow-wrap:anywhere;white-space:pre-line}.box>dl{border-top:1px solid var(--line)}.box+.box{margin-top:2rem}
+.mail{border-bottom:1px solid var(--hair)}.mail summary{font-weight:600;cursor:pointer;min-height:3rem;display:flex;align-items:center;gap:.6rem;list-style:none}.mail summary:before{content:"+";font:1.4rem/1 var(--math)}.mail[open] summary:before{content:"\2212"}.mail textarea{margin-bottom:1rem}.box+.mail,.box+h2{margin-top:1.5rem}
+
+/* Logins, like the front of a booklet */
+.door main{max-width:40rem}.door h1{margin-bottom:2rem}.cover{border:1px solid var(--line);padding:1.75rem}.cover input{max-width:none!important;min-height:3.4rem!important;letter-spacing:.06em}.inside.door main .cover+section{margin-top:2.5rem}
+
+/* The calendar */
+.clocks,.bar p{display:flex;flex-wrap:wrap;gap:0 1.25rem;align-items:center;max-width:none!important;margin:0!important}.clocks a,.bar a{display:inline-flex;align-items:center;min-height:2.75rem;text-decoration:none}.clocks a:hover,.bar a:hover{text-decoration:underline}.clocks span{color:var(--soft)}
+[aria-current=true]{font-weight:600;text-decoration:underline!important;text-decoration-thickness:2px!important;text-underline-offset:.4em}
+.cal{display:grid;gap:1.75rem;margin-top:1rem}.main{min-width:0}.bar{display:flex;flex-wrap:wrap;gap:0 1.75rem;align-items:center;border-top:1px solid var(--line);padding-top:.7rem;margin-bottom:.9rem}.bar .span{font-size:1.5rem;font-weight:600;letter-spacing:-.008em;margin-right:auto!important}.nothing{margin:1.25rem 0}.main .tally{margin-bottom:1.5rem}
+.ev{display:block;color:var(--blue);text-decoration:none;font-size:.875rem;line-height:1.2;padding:.25rem .45rem;border:1px solid var(--blue);background:#fff;overflow:hidden}.ev b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-weight:600}.ev small,.inside .ev small{display:block;font-size:.8125rem;color:inherit}.ev i{font:inherit}.ev time{display:block}
+a.ev:hover b{text-decoration:underline}.ev.lesson{background:var(--blue);color:#fff}.ev.group{background:#e6ebf8}.ev.demo{border-style:dashed}.ev.meeting{color:var(--red);border-color:var(--red)}.ev.open{color:var(--soft);border:1px dotted var(--soft)}.ev.on{outline:3px solid var(--ink);outline-offset:1px;z-index:2}.ev.aside{border-style:dotted}
+.key{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0 0;max-width:none!important}.key .ev{padding:.2rem .6rem}
+.inside main .day h2{font-size:.9375rem;font-weight:400;margin:0;padding:.4rem .45rem;border:0}.day h2 b{font-size:1.25rem;font-weight:600}.today b{position:relative;display:inline-block;padding:0 .35rem;color:var(--red)}.today b svg{position:absolute;inset:-.2rem -.15rem;width:calc(100% + .3rem);height:calc(100% + .4rem);max-width:none;overflow:visible}.today path{stroke:var(--red);stroke-width:1.8;vector-effect:non-scaling-stroke}
+.cal aside{min-width:0}.cal aside>*+*{margin-top:1.75rem}.cal aside h2{margin:0 0 .4rem!important}.who ul{list-style:none;display:flex;overflow-x:auto;gap:0 1.5rem;scrollbar-width:none}.who a{display:flex;flex-direction:column;justify-content:center;min-height:2.75rem;padding:.45rem 0;text-decoration:none;white-space:nowrap}.who a:hover{text-decoration:underline}.who small{font-weight:400;font-size:.875rem;display:inline-block}.who [aria-current=true]{text-decoration:none!important}.who [aria-current=true]>span{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.35em}
+.item{border:2px solid var(--line);padding:1rem 1.1rem;scroll-margin:1rem}.inside main .item h2{border:0;padding:0}.item dl{grid-template-columns:6.4rem minmax(0,1fr)!important;font-size:.9375rem;margin-bottom:.75rem}.item dl>*{padding:.45rem 0!important}.item .more{border:0;border-top:1px solid var(--hair)}.item .more>summary{min-height:3rem}.item .more+.more{border-top:1px solid var(--hair)}.item .btn{margin:.5rem 0}.whole{margin-top:3rem!important}.gone{color:var(--soft);text-decoration:line-through}.whole .tally{margin:1rem 0 1.25rem}
+@media (max-width:59.99rem){.day.none,.day .off,.hours,.month .out{display:none}.day{border-bottom:1px solid var(--hair);padding:.5rem 0 .9rem}.inside main .day h2{padding-inline:0}.day .ev{margin-top:.5rem;padding:.6rem .8rem;font-size:1rem}.inside .day .ev small{font-size:.9375rem}.cal aside{order:-1}.cal aside>*+*{margin-top:.75rem}.day .ev .when-off{position:static;width:auto;height:auto;clip-path:none}}
+@media (min-width:60rem){.cal{grid-template-columns:15rem minmax(0,1fr);gap:2.25rem}.cal.solo{grid-template-columns:minmax(0,1fr)}.cal.solo:has(.item){grid-template-columns:18rem minmax(0,1fr)}.cal aside{order:-1}.who ul{display:block;max-height:26rem;overflow:auto}.who li{border-bottom:1px solid var(--hair)}.who a{white-space:normal}
+.long,.week .ev i{display:none}.week{--hour:5.25rem;display:grid;grid-template-columns:3.4rem repeat(7,minmax(0,1fr))}.hours{padding-top:2.6rem;font-size:.8125rem;color:var(--soft)}.hours span{display:block;height:var(--hour);transform:translateY(-.7em)}
+.week .day{border-left:1px solid var(--hair)}.week .day h2{height:2.6rem;white-space:nowrap}.lines{position:relative;height:calc(var(--rows)*var(--hour));border-bottom:1px solid var(--hair);background:repeating-linear-gradient(#cfcfcf 0 1px,#fff 1px var(--hour))}
+.lines .ev{position:absolute;display:flex;flex-flow:column wrap;align-content:flex-start;gap:0 2rem;top:calc(var(--top)*var(--hour));height:calc(var(--long)*var(--hour));min-height:1.35rem;left:calc(3px + (100% - 6px)*var(--lane)/var(--of));width:calc((100% - 6px)/var(--of) - 1px)}.lines .ev>*{width:100%;flex:none}.lines .ev.short{padding-block:.1rem}.lines .ev.tiny b{-webkit-line-clamp:1}
+.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--hair);border-left:1px solid var(--hair)}.month .day{min-height:7rem;border:solid var(--hair);border-width:0 1px 1px 0;padding-bottom:.35rem}.month .out h2{color:#707070}.month .ev{margin:0 .25rem .25rem;font-size:.8125rem;padding:.15rem .4rem}.month .ev i,.inside .month .ev small{display:none}}
+@media print{.strip,.tabs,.more,button{display:none!important}}
+/* Room between unlike things */
+.inside main p+:is(.tally,.scroll,form,.pair,.qlist,.box),.inside main :is(.scroll,form,.leaders)+p,.inside main h2+.scroll>table{margin-top:1.1rem}.inside main .tally+.scroll{margin-top:2.25rem}.inside select{text-overflow:ellipsis}
+
+.inside main .paper .sheet+.sheet,.inside main .block+.block{margin-top:0}
+.inside textarea:not([type]){max-width:42rem}
+@media (max-width:43.99rem){.tabs{flex-wrap:wrap;gap:0 1.4rem;padding-block:.2rem}.tabs a{min-height:2.6rem}.leaders li{flex-wrap:wrap;gap:0 .75rem;padding:.7rem 0;border-bottom:1px solid var(--hair)}.leaders a{flex:1 0 100%}.leaders i{display:none}.leaders span{flex:1;text-align:left;color:var(--soft)}}
+.inside.door main{max-width:44rem}
+@media (max-width:59.99rem){.cols>div+div{margin-top:2.75rem}}
+@media (max-width:30rem){.tally:has(:nth-child(4)){display:grid;grid-template-columns:1fr 1fr}.tally:has(:nth-child(4)) div:nth-child(3){border-left:0}.tally:has(:nth-child(4)) div:nth-child(n+3){border-top:1px solid var(--line)}}
+.inside main .tutor+.more{margin-top:1.5rem}

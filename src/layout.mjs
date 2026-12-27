@@ -1,6 +1,9 @@
 // Shared page furniture: escaping, missing facts, working and marks, header, footer.
 import facts from '../site.facts.mjs';
 import { subjects } from '../courses.mjs';
+import { logo, strip } from './brand.mjs';
+
+export { strip };
 
 export const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -55,8 +58,6 @@ export const example = '<p class="fine">We wrote this example to show how a tuto
 
 const nav = [['boards', 'Boards'], ['physics', 'Physics'], ['chemistry', 'Chemistry'], ['maths', 'Maths'], ['one-to-one', 'One-to-one'], ['small-group', 'Small group'], ['tutors', 'Tutors'], ['how-to-book', 'How to book'], ['login', 'Login']];
 
-const logo = '<svg viewBox="0 0 30 26" width="30" height="26" aria-hidden="true"><path d="M3 3L13 23L24.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M28.5 .8L26.6 9.6L21 5.7Z" fill="currentColor"/></svg>';
-
 export const header = (id) => `
 <header class="top"><a class="skip" href="#main">Skip to content</a>
   <a class="logo" href="index.html">${logo}<span>Vector Classes</span></a>
@@ -66,8 +67,6 @@ export const header = (id) => `
 
 /** Goes in the head: hides what will animate in, and gives up after 3 seconds if js/motion.js never arrives. */
 export const motionSwitch = `<script>if(!matchMedia('(prefers-reduced-motion:reduce)').matches&&'IntersectionObserver'in self){const c=document.documentElement.classList;c.add('motion');setTimeout(()=>c.contains('ready')||c.remove('motion'),3000)}</script>`;
-
-export const strip = '<div class="strip" aria-hidden="true"><b>V</b><b>C</b><span>Do not write in this area.</span></div>';
 
 export const previewBar = '<aside class="preview" aria-label="Preview notice">Preview. TBC marks a detail to confirm. <a href="to-confirm.html">See the list</a></aside>';
 

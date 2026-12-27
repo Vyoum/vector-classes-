@@ -6,7 +6,7 @@ You need Node 22.13 or later. There is nothing to install.
 
     npm run build        build the site into dist/, with gaps labelled
     npm start            serve it on http://localhost:4173
-    npm test             49 checks: the worked examples, the dry run, the calendar, both dashboards and the server
+    npm test             builds the site, then 49 checks: the worked examples, the dry run, the calendar, both dashboards and the server
     npm run preview      fold the site into one file, preview/index.html
     npm run build:live   build the real site; stops if a fact is missing
 
@@ -36,7 +36,7 @@ Live video, recordings and files stay in the services you already use (Zoom, Mee
 - `docs/`: the dry run, the TutorBird test, the two question posts, and the decisions still to make. These are planning notes, so git ignores the folder and they aren't in the repository.
 - `public/js/diagrams.js`: the physics, chemistry, maths and drawings.
 - `public/js/roll.js` and `public/roll.css`: the rolling numbers. Wrap text in `nums()` from `src/layout.mjs` to make its numbers roll. Numbers inside exam questions stay still on purpose, so people can read them.
-- `public/styles.css`: the design. Colours and fonts are at the top.
+- `public/styles.css`: the design. Colours and fonts are at the top. `public/inside.css` adds what the dashboards, desk and logins need, and `server/shell.mjs` draws their shared frame.
 
 ## Before it goes live
 

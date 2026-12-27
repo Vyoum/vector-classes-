@@ -101,11 +101,11 @@ export function dashboardDemo(host, tutors) {
   const portal = new Portal(room, book, tutors, now);
   let area = 'teacher', me = tutors[0];
   const root = host.attachShadow({ mode: 'open' });
-  const looks = document.getElementById('roll-css').textContent;
+  // The site's own styles, without the fonts, which the preview has loaded already.
+  const looks = ['site-css', 'inside-css'].map((id) => document.getElementById(id).textContent.replace(/@font-face\{[^}]*\}/g, '')).join('\n');
   const draw = (html, focus) => {
-    const css = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('').replace(/@font-face\{[^}]*\}/g, '').replace('body{', ':host{display:block;').replace(/(?<![.\w-])main(?=[\s{,>])/g, ':where(.as-main)'); // the preview already has a <main>
-    const body = html.slice(html.indexOf('<body>') + 6, html.indexOf('</body>')).replace(/<form method="post" action="\/\w+\/logout">.*?<\/form>/, '').replace('<main>', '<div class="as-main">').replace('</main>', '</div>');
-    root.innerHTML = `<style>${looks}${css}</style><div class="frame">${body}</div>`;
+    const [, look, body] = html.match(/<body class="([^"]*)">([\s\S]*)<\/body>/);
+    root.innerHTML = `<style>${looks}</style><div class="${look}">${body.replace(/<form method="post" action="\/\w+\/logout">.*?<\/form>/, '')}</div>`;
     const at = focus && root.querySelector(focus);
     if (at) { at.tabIndex = -1; at.focus({ preventScroll: true }); at.scrollIntoView({ block: focus === 'h1' ? 'nearest' : 'center' }); }
   };

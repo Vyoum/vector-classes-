@@ -65,7 +65,7 @@ export const tutors = () => ({
   body: `
 <section class="lead"><h1>You choose a person, not a roster</h1><div><p>The tutor in your demo is the tutor in your lessons. If that ever has to change, we’ll ask you first.</p></div></section>
 ${facts.tutors.map((t, i) => `<section class="person" id="tutor-${t.id}">
-  ${t.photo ? `<img src="${esc(t.photo)}" alt="${esc(t.name)}" width="480" height="600">` : `<div class="photo"><span>Photograph ${fact(`tutors.${i}.photo`, 'Photo')}</span></div>`}
+  ${t.photo ? `<img src="${esc(t.photo)}" alt="${esc(t.name)}" width="480" height="600">` : `<div class="photo"><svg viewBox="0 0 240 300" aria-hidden="true"><path d="M24 14V44M9 29H39M216 14V44M201 29H231M24 256V286M9 271H39M216 256V286M201 271H231"/><path class="faint" d="M120 78a38 44 0 1 1 0 88a38 44 0 1 1 0-88M48 262c4-46 34-70 72-70s68 24 72 70"/></svg><span>Photograph ${fact(`tutors.${i}.photo`, 'Photo')}</span></div>`}
   <div><h2>${esc(t.name)}</h2>
   ${table(esc(t.name), [['Teaches', `${t.subjects.map((id) => subjects.find((s) => s.id === id).name).join(' and ')}. Units and years: ${fact(`tutors.${i}.teaches`, 'Units and years taught')}`], ['Qualifications', fact(`tutors.${i}.qualifications`, 'Qualifications')], ['Experience', Array.isArray(t.experience) ? `<ul>${t.experience.map((x) => `<li>${nums(esc(x))}</li>`).join('')}</ul>` : fact(`tutors.${i}.experience`, 'Experience')], ['VCE and HSC', fact(`tutors.${i}.australian`, 'VCE and HSC experience')], ['Working with children', fact(`tutors.${i}.childSafety`, 'Child-safety check')], ['In their words', fact(`tutors.${i}.bio`, 'Short introduction')]])}
   <a class="btn" href="request-a-demo.html">Request a demo with ${esc(t.name)}</a></div>

@@ -11,7 +11,7 @@ facts.api = process.env.API ?? facts.api; // API=/api node build.mjs, to try the
 const root = dirname(fileURLToPath(import.meta.url));
 const dist = join(root, 'dist');
 
-const { header, footer, strip, previewBar, missing, setPage, esc, nums, motionSwitch } = await import('./src/layout.mjs');
+const { header, footer, strip, previewBar, aside, missing, setPage, esc, nums, motionSwitch } = await import('./src/layout.mjs');
 const [home, physics, { chemistry }, { maths }, lessons, booking, boards] = await Promise.all(['home', 'physics', 'chemistry', 'maths', 'lessons', 'booking', 'boards'].map((f) => import(`./src/pages/${f}.mjs`)));
 
 const makers = [home.default, boards.hub, boards.cbse, boards.icse, boards.uk, physics.physics, physics.vce, physics.hsc, chemistry, maths, lessons.oneToOne, lessons.smallGroup, lessons.tutors,
@@ -43,7 +43,7 @@ if (facts.live && gaps.length) {
 if (!facts.live) {
   pages.push({
     id: 'to-confirm', title: 'Still to confirm', description: 'Details to settle before the site goes live.',
-    body: `<section class="prose"><div><h1>Still to confirm</h1><p>These ${nums(gaps.length)} details are missing from the launch draft, so the site prints TBC instead of a guess. This page is part of the preview only.</p><ul class="todos">${gaps.map((x) => `<li><b>${esc(x.label)}</b><small>Used on: ${esc(x.pages.join(', '))}</small></li>`).join('')}</ul></div></section>`,
+    body: `<section class="prose"><div><h1>Still to confirm</h1><p>These ${nums(gaps.length)} details are missing from the launch draft, so the site prints TBC instead of a guess. This page is part of the preview only.</p>${aside('Send them in any order. Each one replaces its TBC.')}<ul class="todos">${gaps.map((x) => `<li><b>${esc(x.label)}</b><small>Used on: ${esc(x.pages.join(', '))}</small></li>`).join('')}</ul></div></section>`,
   });
 }
 
