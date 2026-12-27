@@ -1,4 +1,4 @@
-import { frac, slip, note, work, aside, part, example, next, tutorsOf } from '../layout.mjs';
+import { frac, slip, note, work, aside, part, example, next, tutorLine } from '../layout.mjs';
 import { buretteSVG, curveSVG } from '../../public/js/diagrams.js';
 
 export const chemistry = () => ({
@@ -41,6 +41,6 @@ export const chemistry = () => ({
   <p class="fine">This is the 2017 syllabus, and both years stay on it in 2027. The new one starts with Year 11 in Term 1, 2028, and Year 12 in Term 4, 2028.</p>
   ${aside('Physics changes in 2027. Chemistry waits a year.')}
 </section>
-<section class="plain two"><h2>Your tutor</h2><div><p>${tutorsOf('chemistry')}. You’ll see their name and background before you agree to a demo.</p></div></section>
+<section class="plain two"><h2>Your tutor</h2><div><p>${tutorLine('chemistry')}</p></div></section>
 ${next('Stuck on something like this?', 'Send the question and we’ll start there.')}`,
 });

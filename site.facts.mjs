@@ -39,7 +39,7 @@ export default {
     {
       id: 'rateesh',
       name: 'Rateesh Agarwal',
-      subjects: ['physics'],
+      subjects: ['physics', 'maths'],
       photo: null,          // a file in public/, e.g. 'rateesh.jpg'
       teaches: null,        // units and years, e.g. 'VCE Units 3 and 4, NSW HSC Year 12'
       qualifications: 'BTech and MTech',

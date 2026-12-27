@@ -11,7 +11,7 @@ facts.api = process.env.API ?? facts.api; // API=/api node build.mjs, to try the
 const root = dirname(fileURLToPath(import.meta.url));
 const dist = join(root, 'dist');
 
-const { header, footer, strip, previewBar, missing, setPage, esc, nums } = await import('./src/layout.mjs');
+const { header, footer, strip, previewBar, missing, setPage, esc, nums, motionSwitch } = await import('./src/layout.mjs');
 const [home, physics, { chemistry }, { maths }, lessons, booking] = await Promise.all(['home', 'physics', 'chemistry', 'maths', 'lessons', 'booking'].map((f) => import(`./src/pages/${f}.mjs`)));
 
 const makers = [home.default, physics.physics, physics.vce, physics.hsc, chemistry, maths, lessons.oneToOne, lessons.smallGroup, lessons.tutors,
@@ -61,6 +61,8 @@ ${facts.live && p.id !== '404' ? `<link rel="canonical" href="${facts.siteUrl}/$
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="roll.css">
+<link rel="stylesheet" href="motion.css">
+${motionSwitch}
 <script type="module" src="js/site.js"></script>
 </head>
 <body>

@@ -58,4 +58,6 @@ Then send a request from the form and open http://localhost:4173/desk.
 
 The site is set like an exam paper that a tutor has marked. Black is print, blue is the student's pen (and anything a visitor types), red is the tutor's pen. Colour means nothing else, so please keep it that way. In `src/layout.mjs`, `slip()` marks the words the tutor circles and `note()` is the comment joined to them.
 
+The page writes itself as people scroll: `public/js/motion.js` and `public/motion.css`. Text rises in, diagrams are drawn, and the student's working is written before the tutor marks it. It's off for anyone whose device asks for less motion, and if the script doesn't load, everything simply shows. `LINE` and `WRITE` at the top of `motion.js` set the pace.
+
 Fonts: Archivo, STIX Two Text, Edu VIC WA NT Beginner, Edu NSW ACT Foundation and Nanum Pen Script, all under the SIL Open Font License (see `public/fonts/`).

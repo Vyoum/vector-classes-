@@ -1,7 +1,8 @@
 // Rolling numbers. The real number is always plain text in the page; this only animates it.
 //   rolls(text)     HTML for a number whose digits roll in. Used by the build and the desk.
 //   setNumber(el)   change a number on screen, rolling from the old digits to the new.
-//   watchNumbers()  roll each .roll once, when it first comes into view.
+//   watchNumbers()  roll each .num once, when it first comes into view.
+//   rollNumbers(el) roll the ones inside el now. motion.js calls it as el appears.
 // The look, and the script-free version the desk uses, are in roll.css.
 const DIGITS = '0123456789'.repeat(2).split('').map((d) => `<i>${d}</i>`).join('');
 
@@ -37,15 +38,13 @@ export function setNumber(el, text) {
   for (const w of all) w.style.setProperty('--at', w.style.getPropertyValue('--to'));
 }
 
+const roll = (el) => { el.outerHTML = rolls(el.textContent); };
+export function rollNumbers(el) { if (!calm()) el.querySelectorAll('.num').forEach(roll); }
+
 export function watchNumbers(root = document) {
   if (calm() || !('IntersectionObserver' in window)) return;
   const seen = new IntersectionObserver((list) => {
-    for (const e of list) {
-      if (!e.isIntersecting) continue;
-      seen.unobserve(e.target);
-      const text = e.target.textContent;
-      e.target.outerHTML = rolls(text);
-    }
+    for (const e of list) if (e.isIntersecting) { seen.unobserve(e.target); roll(e.target); }
   });
-  for (const el of root.querySelectorAll('.num')) seen.observe(el);
+  for (const el of root.querySelectorAll('.num')) if (!el.closest('.piece')) seen.observe(el);
 }

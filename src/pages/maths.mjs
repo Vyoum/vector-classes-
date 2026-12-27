@@ -1,4 +1,4 @@
-import { fact, frac, slip, note, work, aside, part, example, next, tutorsOf } from '../layout.mjs';
+import { fact, frac, slip, note, work, aside, part, example, next, tutorLine } from '../layout.mjs';
 import { parabolaSVG } from '../../public/js/diagrams.js';
 
 const int = (hi, lo) => `<span class="int"><b>∫</b><span><sup>${hi}</sup><sub>${lo}</sub></span></span>`;
@@ -43,6 +43,6 @@ export const maths = () => ({
   <p class="fine">All four are on the 2024 syllabuses now, and the 2027 HSC is the first to examine them.</p>
   ${aside('Doing an old past paper? Check it against the new syllabus first.')}
 </section>
-<section class="plain two"><h2>Your tutor</h2><div><p>${tutorsOf('maths')}. You’ll see their name and background before you agree to a demo. Courses we can take on now: ${fact('mathsCourses', 'Maths courses offered')}.</p></div></section>
+<section class="plain two"><h2>Your tutor</h2><div><p>${tutorLine('maths')} Courses we can take on now: ${fact('mathsCourses', 'Maths courses offered')}.</p></div></section>
 ${next('Stuck on something like this?', 'Send the question and we’ll start there.')}`,
 });

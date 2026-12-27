@@ -1,0 +1,18 @@
+/* The page writing itself: see js/motion.js. Without the `motion` class none of this applies. */
+.plain:before,.person:before,.booklet:before,.sec:after{content:"";position:absolute;left:0;right:0;height:1px;background:var(--line)}
+.plain:before,.person:before,.booklet:before{top:0}.sec{position:relative}.sec:after{bottom:0}
+@media screen{
+.motion:not(.ready) :is(main,.page)>section:not(.lead){opacity:0}
+.motion .piece:not(.in){opacity:0;transform:translateY(22px)}
+.motion .piece.in{animation:rise 1.1s cubic-bezier(.2,.7,.2,1) var(--wait,0s) backwards}
+.motion .written:not(.in){clip-path:inset(-.5em 100% -.5em -.3em)}
+.motion .written.in{animation:write 1.1s cubic-bezier(.4,.1,.5,1) var(--wait,0s) backwards}
+.motion .still{animation:none!important}
+.motion :is(.plain,.person,.booklet):before,.motion .sec:after{transform:scaleX(0);transform-origin:left}
+.motion .ruled-in:is(.plain,.person,.booklet):before,.motion .sec.ruled-in:after{transform:none;transition:transform 1.3s cubic-bezier(.3,.6,.2,1)}
+.motion .lead>h1,.motion .lead>div>*{animation:rise 1.1s cubic-bezier(.2,.7,.2,1) backwards}
+.motion .lead>div>*{animation-delay:.25s}.motion .lead>div>.btn{animation-delay:.45s}
+.motion .lead>.margin>.tutor{animation:write 1.1s cubic-bezier(.4,.1,.5,1) 2s backwards}
+}
+@keyframes rise{from{opacity:0;transform:translateY(22px)}}
+@keyframes write{from{clip-path:inset(-.5em 100% -.5em -.3em)}to{clip-path:inset(-.5em -.5em -.5em -.3em)}}

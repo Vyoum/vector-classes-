@@ -34,6 +34,8 @@ export function tutorsOf(id) {
 
 /** Who takes what, one subject to a line. */
 export const tutorList = () => subjects.map((s) => `${s.name}: ${tutorsOf(s.id)}`).join('<br>');
+/** For a subject page: who you'd have, or that you'll be told before you agree. */
+export const tutorLine = (id) => (facts.tutors.some((t) => t.subjects.includes(id)) ? `<a href="tutors.html">${tutorsOf(id)}</a>, from the demo onwards.` : `${tutorsOf(id)}. You’ll see their name and background before you agree to a demo.`);
 
 /* Working and marking. Blue is always the student's pen, red is always the tutor's. */
 export const frac = (top, bottom) => `<span class="fr"><span>${top}</span><span>${bottom}</span></span>`;
@@ -61,6 +63,9 @@ export const header = (id) => `
   <nav aria-label="Main" id="nav">${nav.map(([to, t]) => `<a href="${to}.html"${to === id ? ' aria-current="page"' : ''}>${t}</a>`).join('')}<a class="ask-link" href="request-a-demo.html">Request a demo</a></nav>
   <button class="menu" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
 </header>`;
+
+/** Goes in the head: hides what will animate in, and gives up after 3 seconds if js/motion.js never arrives. */
+export const motionSwitch = `<script>if(!matchMedia('(prefers-reduced-motion:reduce)').matches&&'IntersectionObserver'in self){const c=document.documentElement.classList;c.add('motion');setTimeout(()=>c.contains('ready')||c.remove('motion'),3000)}</script>`;
 
 export const strip = '<div class="strip" aria-hidden="true"><b>V</b><b>C</b><span>Do not write in this area.</span></div>';
 

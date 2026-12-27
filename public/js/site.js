@@ -1,7 +1,6 @@
 import { projectile, transmission, orbit, titration, parabola, throwLayout, throwSVG, lineSVG, orbitSVG, curveSVG, parabolaSVG } from './diagrams.js';
+import { startMotion } from './motion.js';
 import { setNumber, watchNumbers } from './roll.js';
-
-watchNumbers();
 
 const $ = (id) => document.getElementById(id);
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
@@ -146,9 +145,10 @@ if ($('throw')) {
     for (let i = 1; i < pts.length - 1; i++) d += `Q${f(pts[i][0])} ${f(pts[i][1])} ${f((pts[i][0] + pts[i + 1][0]) / 2)} ${f((pts[i][1] + pts[i + 1][1]) / 2)}`;
     return d;
   }
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const seen = !calm && 'IntersectionObserver' in window
-    ? new IntersectionObserver((list) => list.forEach((e) => { if (e.isIntersecting) { e.target.closest('.marked').classList.add('inked'); seen.unobserve(e.target); } }), { rootMargin: '0px 0px -25% 0px' }) : null;
+  const redraw = new Map(); // slip -> draw its section again
+  const inked = new Set(); // slips the pen has reached
+  const moving = startMotion((slip) => { inked.add(slip); redraw.get(slip)?.(slip); });
+  watchNumbers();
 
   for (const area of document.querySelectorAll('.marked')) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -156,33 +156,35 @@ if ($('throw')) {
     svg.setAttribute('aria-hidden', 'true');
     area.append(svg);
     area.classList.add('ringed');
-    const draw = () => {
+    const draw = (fresh) => {
       const box = area.getBoundingClientRect();
       if (!box.width) return;
       let d = '';
       area.querySelectorAll('.slip').forEach((slip, i) => {
+        redraw.set(slip, draw);
+        // Not reached yet, being drawn now, or simply there (after a resize).
+        d += `<g class="${!moving ? '' : !inked.has(slip) ? 'dry' : slip === fresh ? 'wet' : ''}">`;
         const r = wobble(97 + i * 1311);
         const s = slip.getBoundingClientRect();
         const x = s.left - box.left - 9;
         const y = s.top - box.top - 1;
         const w = s.width + 18;
         const h = s.height + 2;
-        d += `<path pathLength="1" style="--i:${i * 2}" d="${ring(x, y, w, h, r)}"/>`;
+        d += `<path pathLength="1" style="--i:0" d="${ring(x, y, w, h, r)}"/>`;
         const n = area.querySelector(`[data-note="${slip.dataset.slip}"]`)?.getBoundingClientRect();
-        if (!n || n.left < s.right + 40) return;
+        if (!n || n.left < s.right + 40) { d += '</g>'; return; }
         const nx = n.left - box.left - 10;
         const ny = n.top - box.top + 13;
         const big = h > 45; // the headline: leave from the side, where the line is clear
         const sx = x + w * (big ? 1.05 : 0.9);
         const sy = y + h * (big ? 0.5 : 0.12);
-        d += `<path pathLength="1" style="--i:${i * 2 + 1}" d="M${f(sx)} ${f(sy)}C${f(sx + (nx - sx) * 0.25)} ${f(sy - (big ? 4 : 16))} ${f(sx + (nx - sx) * 0.7)} ${f(ny - (big ? 0 : 9))} ${f(nx)} ${f(ny)}"/>`;
+        d += `<path pathLength="1" style="--i:1" d="M${f(sx)} ${f(sy)}C${f(sx + (nx - sx) * 0.25)} ${f(sy - (big ? 4 : 16))} ${f(sx + (nx - sx) * 0.7)} ${f(ny - (big ? 0 : 9))} ${f(nx)} ${f(ny)}"/></g>`;
       });
       svg.innerHTML = d;
     };
-    new ResizeObserver(draw).observe(area);
-    document.fonts?.ready.then(draw);
-    if (seen) seen.observe(area.querySelector('.slip'));
-    if (seen) area.classList.add('pending');
+    let size = '';
+    new ResizeObserver(() => { const now = `${area.clientWidth} ${area.clientHeight}`; if (now !== size) { size = now; draw(); } }).observe(area);
+    document.fonts?.ready.then(() => draw());
   }
 }
 
