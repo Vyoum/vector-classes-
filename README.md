@@ -6,7 +6,7 @@ You need Node 22.13 or later. There is nothing to install.
 
     npm run build        build the site into dist/, with gaps labelled
     npm start            serve it on http://localhost:4173
-    npm test             39 checks: the worked examples, the dry run, teacher applications and the server
+    npm test             49 checks: the worked examples, the dry run, the calendar, both dashboards and the server
     npm run preview      fold the site into one file, preview/index.html
     npm run build:live   build the real site; stops if a fact is missing
 
@@ -15,15 +15,24 @@ To try the whole thing on your own computer, desk included:
     API=/api npm run build
     DESK_KEY=choose-a-long-key npm start
 
-Then send a request from the form and open http://localhost:4173/desk.
+Then send a request from the form and open http://localhost:4173/desk. From there, make a key for a teacher (Calendar, then their name) and for a family (on their request), and use them at /teacher and /student.
+
+## The three signed-in areas
+
+- `/desk`, for whoever runs bookings: requests, everyone's calendar, slots, groups, teacher applications and results.
+- `/teacher`, for each teacher, with their own key: today, a calendar of each student's lessons and meetings, homework to set and mark, tests that mark themselves, questions, a library of links, and notes home. A teacher sees only their own students, and never a family's email.
+- `/student`, for each family, with their own key: the next lesson and its Join link, schedule, homework, tests, questions, library and progress. Parents share it.
+
+Live video, recordings and files stay in the services you already use (Zoom, Meet, Drive). The dashboards only link to them. Nothing here sends email or takes payment.
 
 ## Where things are
 
 - `site.facts.mjs`: every business fact: prices, tutors, dates, contact details, policies. Start here. `null` means "not confirmed yet".
-- `courses.mjs`: the subjects and courses on offer. The pages, forms, queue and desk all read it.
+- `courses.mjs`: the boards, courses and classes on offer. The pages, forms, queue and desk all read it.
 - `src/pages/`: the words on each page.
 - `src/form.mjs`: the demo, small-group and teacher forms. `public/js/site.js` checks and sends them.
 - `server/queue.mjs`: the booking rules. `server/desk.mjs` is the coordinator's pages, `server/messages.mjs` the email wording, and `server/server.mjs` the settings.
+- `server/calendar.mjs` draws the calendar. `server/portal.mjs` draws both dashboards, and `server/classroom.mjs` holds their rules. `src/dashboard-demo.mjs` runs all three in the preview with made-up students.
 - `docs/`: the dry run, the TutorBird test, the two question posts, and the decisions still to make. These are planning notes, so git ignores the folder and they aren't in the repository.
 - `public/js/diagrams.js`: the physics, chemistry, maths and drawings.
 - `public/js/roll.js` and `public/roll.css`: the rolling numbers. Wrap text in `nums()` from `src/layout.mjs` to make its numbers roll. Numbers inside exam questions stay still on purpose, so people can read them.

@@ -250,7 +250,7 @@ const checks = {
     return need(/^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(v), 'Check the email address. It should look like name@example.com.');
   },
   course: (f) => need(f.elements.course.value, 'Choose the course.'),
-  year: (f) => need(f.elements.year.value, 'Choose the year level.'),
+  year: (f) => need(f.elements.year.value, 'Choose the class.'),
   tutor: (f) => need(!f.elements.tutor || f.elements.tutor.value || !f.elements.course.value, 'Choose a tutor.'),
   place: (f) => need(f.elements.place.value, 'Choose where the student will join from.'),
   times: (f) => need(f.querySelector('[name=times]:checked'), 'Tick at least one time.'),
@@ -351,6 +351,16 @@ for (const form of document.querySelectorAll('form.request')) {
   };
   const loadSlots = () => { if (api && demo) fetch(`${api}/slots`).then((r) => r.json()).then((list) => { slots = list; showSlots(); }).catch(() => {}); };
 
+  // Only offer the classes that take the chosen course.
+  const allYears = [...(form.elements.year?.options ?? [])].map((o) => o.value).filter(Boolean);
+  const showYears = () => {
+    const select = form.elements.year;
+    const offered = form.elements.course.selectedOptions[0]?.dataset.years?.split('|') ?? allYears;
+    const was = select.value;
+    select.replaceChildren(new Option('Choose one', ''), ...offered.map((y) => new Option(y, y)));
+    select.value = offered.includes(was) ? was : '';
+  };
+
   // Only offer tutors who take the chosen course's subject.
   const showTutors = () => {
     const select = form.elements.tutor;
@@ -378,7 +388,7 @@ for (const form of document.querySelectorAll('form.request')) {
     note.textContent = shown.length ? `Shown in ${where}. Tick any that work.` : `In ${where}. Tick any that work.`;
   };
   form.elements.place?.addEventListener('change', showZone);
-  form.elements.course?.addEventListener('change', showTutors);
+  form.elements.course?.addEventListener('change', () => { showYears(); showTutors(); });
   form.elements.tutor?.addEventListener('change', showSlots);
   showTutors();
   showZone();

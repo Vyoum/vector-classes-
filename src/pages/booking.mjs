@@ -16,7 +16,7 @@ export const howToBook = () => ({
     <li><b>You get a confirmed time.</b> By email, in your own time zone. Reply time: ${fact('contact.replyTime', 'Reply time')}.</li>
     <li><b>Do the demo.</b> The student works on a real question. You get one recommendation.</li>
     <li><b>Agree on a regular time.</b> Only if you’d like to go on. We confirm the tutor, the time and the price in writing.</li>
-    <li><b>Pay and get your login.</b> We email a payment link, then invite you to the learner portal.</li>
+    <li><b>Pay and get your login.</b> We email a payment link, then send the key to the student’s dashboard.</li>
   </ol>
 </section>
 <section class="plain two"><h2>Small group</h2>
@@ -49,9 +49,9 @@ export const request = () => ({
 export const partner = () => ({
   id: 'become-a-partner', nav: 'become-a-partner',
   title: 'Become a partner',
-  description: 'For teachers of Physics, Chemistry and Maths who’d like to teach Years 11 and 12 with Vector Classes.',
+  description: 'For teachers of Physics, Chemistry and Maths who’d like to teach Classes 9 to 12 with Vector Classes.',
   body: `
-<section class="lead"><h1>Become a partner</h1><div><p>For teachers of Physics, Chemistry or Maths who’d like to teach Years 11 and 12 online, one-to-one or in groups of up to five.</p></div></section>
+<section class="lead"><h1>Become a partner</h1><div><p>For teachers of Physics, Chemistry or Maths who’d like to teach Classes 9 to 12 online, one-to-one or in groups of up to five.</p></div></section>
 <section class="plain two"><h2>What happens next</h2>
   <ol class="abc"><li><b>You apply.</b> The form below takes a few minutes.</li><li><b>We read it.</b> If it looks like a fit, we’ll email you to arrange a conversation. Reply time: ${fact('contact.replyTime', 'Reply time')}.</li><li><b>We talk it through.</b> That’s when we’d go over subjects, times, checks and terms together.</li></ol>
   ${aside('Show us how you’d explain one hard idea.')}
@@ -62,11 +62,12 @@ export const partner = () => ({
 export const login = () => ({
   id: 'login', nav: 'login',
   title: 'Login',
-  description: 'Learner portal access for enrolled Vector Classes families.',
+  description: 'The student and teacher dashboards, for enrolled Vector Classes families and their teachers.',
   body: `
-<section class="lead"><h1>Login comes with your first enrolment</h1><div><p>${facts.portalUrl ? 'Enrolled families can sign in to see lessons, worksheets and credits.' : 'Once you’ve agreed on a regular time, we’ll email the parent or student an invitation to the learner portal. There’s nothing to sign in to before then.'}</p>${facts.portalUrl ? `<a class="btn" href="${esc(facts.portalUrl)}">Go to the portal</a>` : '<a class="btn" href="request-a-demo.html">Request a demo</a>'}</div></section>
-<section class="plain two"><h2>What’s in it</h2><div><p>Your next lessons and the link to join, a way to ask for a new time or for help, your remaining lesson credits, and the shared worksheet.</p></div></section>
-<section class="plain two"><h2>Can’t get in?</h2><div><p>If you’re already enrolled, write to ${fact('contact.email', 'Contact email')} from the address you enrolled with.</p></div></section>`,
+<section class="lead"><h1>Login comes with your first lesson</h1><div><p>Once you’ve agreed on a time, we’ll email the family a key to the student’s dashboard. There’s nothing to sign in to before then.</p>${facts.api ? `<a class="btn" href="${esc(facts.api.replace(/\/api$/, '/student'))}">Open my dashboard</a>` : '<a class="btn" href="request-a-demo.html">Request a demo</a>'}</div></section>
+<section class="plain two"><h2>What’s in it</h2><div><p>Your next lessons with the link to join, homework and tests with their marks, questions to your teacher, worksheets and recordings, and notes home. Parents see everything the student sees.</p></div></section>
+<section class="plain two"><h2>Can’t get in?</h2><div><p>If you’re already enrolled, write to ${fact('contact.email', 'Contact email')} from the address you enrolled with.</p></div></section>${facts.api ? `
+<section class="plain two"><h2>Teachers</h2><div><p><a href="${esc(facts.api.replace(/\/api$/, '/teacher'))}">Open your dashboard</a> with the key we gave you.</p></div></section>` : ''}`,
 });
 
 const draft = '<p class="draft"><b>Draft for review.</b> This is a starting point written with the website, not legal advice. Have it checked before the site goes live.</p>';
@@ -78,7 +79,7 @@ export const termsPage = () => ({
 <h2>Who we are</h2><p>Vector Classes is run by ${fact('business.legalName', 'Business name')}, ABN ${fact('business.abn', 'ABN')}. You can reach us at ${fact('contact.email', 'Contact email')}.</p>
 <h2>Who can enrol</h2><p>A parent or guardian enrols a student under 18, and is the person we deal with about times, payments and changes. Students aged 18 or over can enrol themselves.</p>
 <h2>Requests and bookings</h2><p>Sending a demo request or joining the interest list doesn’t book a lesson, reserve a seat or create a charge. A lesson is booked when we confirm the tutor, date and time by email.</p>
-<h2>Prices and payment</h2><p>We’ll give you the full price in Australian dollars, in writing, before you pay. One-to-one lessons are ${fact('prices.oneToOne', 'Price')}. Small-group sessions are ${fact('prices.smallGroup', 'Price')} per student.</p>
+<h2>Prices and payment</h2><p>We’ll give you the full price and its currency, in writing, before you pay. One-to-one lessons are ${fact('prices.oneToOne', 'Price')}. Small-group sessions are ${fact('prices.smallGroup', 'Price')} per student.</p>
 <h2>Changing a one-to-one lesson</h2><p>You can move a lesson to another open time if you tell us with enough notice (${fact('policies.changeCutoff', 'Notice period')}). If the tutor needs to move a lesson, we’ll suggest another time, and it changes only when you agree.</p>
 <h2>Small groups</h2><p>A group needs at least ${facts.smallGroup.min} students and never has more than ${facts.smallGroup.max}. We publish all ${facts.smallGroup.sessions} dates before you pay. If too few students join by the date we’ve given, you can choose a refund or a place in another group. If a student misses a session, it still goes ahead, and we’ll send the worksheet and a recap.</p>
 <h2>If we cancel</h2><p>We’ll offer a replacement time or restore the credit for that lesson.</p>
@@ -95,8 +96,9 @@ export const privacy = () => ({
 <h2>If you’re asking about lessons</h2><p>Your name and email, whether you’re a parent, guardian or adult student, the course and year level, the state or territory the student will join from, the times that suit, and the topic or question. For a demo, we also ask which tutor you’d like.</p>
 <h2>If you’re applying to teach</h2><p>Your name and email, where you teach from, your subjects, qualifications and teaching experience, and whether you hold a Working with Children Check. You can add a link and a note if you like. We use these only to decide whether to talk with you about teaching. Please don’t send identity, bank or tax numbers, or documents.</p>
 <h2>What we don’t ask for</h2><p>We don’t ask for the student’s name, school, date of birth, photo or marks on this website. Please leave them out of the question box too.</p>
+<h2>Once lessons begin</h2><p>We keep the student’s first name, the times of their lessons and meetings, whether they came, their homework, test answers and questions, and what the teacher wrote back. That’s what fills the student’s dashboard and their teacher’s.</p>
 <h2>Why we ask</h2><p>To check whether we can teach the course, find a time, and reply to you. We don’t sell your details or use them for advertising.</p>
-<h2>Who sees it</h2><p>The person who handles bookings, and, for a lesson request, the tutor you’ve asked for. Teaching applications are seen only by the people who choose tutors. Both are kept in ${fact('policies.dataStored', 'Storage service and country')}.</p>
+<h2>Who sees it</h2><p>The person who handles bookings, and, for a lesson request, the tutor you’ve asked for. The tutor’s dashboard shows the student’s first name, course, lessons and work, but not your email. Teaching applications are seen only by the people who choose tutors. Both are kept in ${fact('policies.dataStored', 'Storage service and country')}.</p>
 <h2>How long we keep it</h2><p>If you don’t go on to lessons, we delete your request after ${fact('policies.dataKept', 'Retention period')}. The same goes for an application to teach that we don’t take further. You can ask us to delete it sooner.</p>
 <h2>Cookies and tracking</h2><p>This website sets no cookies and uses no analytics or advertising trackers.</p>
 <h2>Seeing, fixing or removing your details</h2><p>Write to ${fact('contact.email', 'Contact email')}. If you’re not happy with how we handle a privacy concern, you can contact the Office of the Australian Information Commissioner.</p>

@@ -135,7 +135,7 @@ textarea.lines{display:block;width:calc(100% - var(--no));margin:.75rem 0 0 var(
 .contents a{display:flex;align-items:baseline;gap:.75rem;padding:.75rem 0;text-decoration:none}
 .contents i{flex:1;min-width:1rem;border-bottom:1.5px dotted var(--soft)}
 .contents a:hover b{text-decoration:underline}
-.contents b{font-weight:600}.contents span:last-child{white-space:nowrap}.contents small{display:block;font-size:.9375rem;color:var(--soft)}
+.contents b{font-weight:600}.contents span:last-child{text-align:right;text-wrap:balance}.contents small{display:block;font-size:.9375rem;color:var(--soft)}
 .ruled div{grid-template-columns:8.25rem minmax(0,1fr)}
 .units div,.ruled div{display:grid;gap:.15rem 1.25rem;padding:.8rem 0;border-top:1px solid var(--hair)}
 .units div:first-child,.ruled div:first-child{border-top:0;padding-top:0}

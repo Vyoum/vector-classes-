@@ -53,6 +53,18 @@ export default {
       childSafety: null,    // e.g. which Working With Children Check is held
       bio: null,            // two or three sentences in the tutor's own words
     },
+    {
+      id: 'sachin',
+      name: 'Sachin Agarwal',
+      subjects: ['chemistry', 'maths'],
+      photo: null,
+      teaches: null,
+      qualifications: null,
+      experience: null,
+      australian: null,
+      childSafety: null,
+      bio: null,
+    },
   ],
 
   mathsCourses: null,       // the Maths courses you can take on now, e.g. 'Methods and Advanced'
@@ -73,9 +85,6 @@ export default {
     dataKept: null,         // how long enquiry details are kept, e.g. '6 months'
     dataStored: null,       // which service holds them, and in which country
   },
-
-  // Set once the learner portal exists. Until then the login page explains what happens.
-  portalUrl: null,
 
   // Where the booking queue runs. '/api' when server/server.mjs also serves the website, or
   // its full address, e.g. 'https://queue.example.com/api'. While this is null, the forms

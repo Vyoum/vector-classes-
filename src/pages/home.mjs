@@ -6,13 +6,13 @@ const G = facts.smallGroup;
 
 export default () => ({
   id: 'index',
-  title: 'Vector Classes: Physics, Chemistry and Maths tutoring for Years 11 and 12',
-  description: 'Physics, Chemistry and Maths tutoring for VCE and NSW HSC students, with a named tutor. Start by bringing one question you’re stuck on.',
+  title: 'Vector Classes: Physics, Chemistry and Maths tutoring for Classes 9 to 12',
+  description: 'Physics, Chemistry and Maths tutoring for Classes 9 to 12 on CBSE, ICSE, ISC and the UK curriculum, and for VCE and NSW HSC, with a named tutor. Start by bringing one question you’re stuck on.',
   body: `
 <section class="lead marked">
   <h1>Bring one question you’re ${slip('stuck', 'stuck on')}.</h1>
   ${aside('Good. That’s where we start.', 'stuck')}
-  <div><p>A tutor works through it with you, live, and finds the one idea that’s in the way. Physics, Chemistry and Maths, for VCE and NSW HSC students in Years 11 and 12.</p>
+  <div><p>A tutor works through it with you, live, and finds the one idea that’s in the way. Physics, Chemistry and Maths for Classes 9 to 12: CBSE, ICSE, ISC and the UK, with VCE and NSW HSC too.</p>
   <a class="btn" href="request-a-demo.html">Request a demo</a></div>
 </section>
 
@@ -64,8 +64,8 @@ export default () => ({
 
 <section class="plain">
   <h2>Contents</h2>
-  ${contents([['physics', '<b>Physics</b>', 'VCE and NSW HSC'], ['chemistry', '<b>Chemistry</b>', 'VCE and NSW HSC'], ['maths', '<b>Maths</b>', 'VCE and NSW HSC'], ['tutors', '<b>Tutors</b>', facts.tutors.map((t) => t.name).join(', ')]])}
-  ${aside('NSW syllabuses change at different times. We’ll check which one is yours.')}
+  ${contents([['cbse', '<b>CBSE</b>', 'Classes 9 to 12'], ['icse-isc', '<b>ICSE and ISC</b>', 'Classes 9 to 12'], ['uk', '<b>UK</b>', 'GCSE and A level'], ['physics', '<b>Physics</b>', 'VCE and NSW HSC'], ['chemistry', '<b>Chemistry</b>', 'VCE and NSW HSC'], ['maths', '<b>Maths</b>', 'VCE and NSW HSC'], ['tutors', '<b>Tutors</b>', facts.tutors.map((t) => t.name).join(', ')]])}
+  ${aside('Syllabuses change. We’ll check which year’s is yours.')}
 </section>
 
 <section class="question your-turn">

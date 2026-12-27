@@ -1,5 +1,5 @@
 // Times are stored in UTC and shown in whichever zone the reader needs.
-export const ZONES = { Sydney: 'Australia/Sydney', Brisbane: 'Australia/Brisbane', India: 'Asia/Kolkata' };
+export const ZONES = { Sydney: 'Australia/Sydney', Brisbane: 'Australia/Brisbane', India: 'Asia/Kolkata', London: 'Europe/London' };
 
 export function show(iso, timeZone) {
   return new Intl.DateTimeFormat(timeZone === ZONES.India ? 'en-IN' : 'en-AU', {
@@ -7,7 +7,8 @@ export function show(iso, timeZone) {
   }).format(new Date(iso));
 }
 
-const wall = (date, timeZone) => {
+/** What a clock in the zone reads, as '2027-02-03T18:00'. */
+export const wall = (date, timeZone) => {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
     timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
   }).formatToParts(date).map((x) => [x.type, x.value]));
@@ -29,3 +30,12 @@ export function toUtc(local, timeZone) {
 export const validZone = (tz) => {
   try { new Intl.DateTimeFormat('en-AU', { timeZone: tz }); return typeof tz === 'string' && tz.length > 0; } catch { return false; }
 };
+
+/** '2027-02-03' plus n days. */
+export const addDays = (day, n) => new Date(Date.parse(`${day}T00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+
+/** The same clock time each week in the given zone, so a 6 pm lesson stays at 6 pm when daylight saving changes. */
+export function weekly(starts, weeks, timeZone) {
+  const [day, time] = wall(new Date(starts), timeZone).split('T');
+  return Array.from({ length: weeks }, (_, i) => (i ? toUtc(`${addDays(day, 7 * i)}T${time}`, timeZone) : starts));
+}

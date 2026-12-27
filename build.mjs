@@ -12,14 +12,14 @@ const root = dirname(fileURLToPath(import.meta.url));
 const dist = join(root, 'dist');
 
 const { header, footer, strip, previewBar, missing, setPage, esc, nums, motionSwitch } = await import('./src/layout.mjs');
-const [home, physics, { chemistry }, { maths }, lessons, booking] = await Promise.all(['home', 'physics', 'chemistry', 'maths', 'lessons', 'booking'].map((f) => import(`./src/pages/${f}.mjs`)));
+const [home, physics, { chemistry }, { maths }, lessons, booking, boards] = await Promise.all(['home', 'physics', 'chemistry', 'maths', 'lessons', 'booking', 'boards'].map((f) => import(`./src/pages/${f}.mjs`)));
 
-const makers = [home.default, physics.physics, physics.vce, physics.hsc, chemistry, maths, lessons.oneToOne, lessons.smallGroup, lessons.tutors,
+const makers = [home.default, boards.hub, boards.cbse, boards.icse, boards.uk, physics.physics, physics.vce, physics.hsc, chemistry, maths, lessons.oneToOne, lessons.smallGroup, lessons.tutors,
   booking.howToBook, booking.request, booking.partner, booking.login, booking.termsPage, booking.privacy, booking.notFound];
 const pages = makers.map((make) => { setPage(''); const p = make(); return p; });
 // Second pass, now that titles are known, so each gap is listed against its page.
 missing.clear();
-const short = { index: 'Home', physics: 'Physics', 'vce-physics': 'VCE Physics', 'hsc-physics': 'NSW HSC Physics', chemistry: 'Chemistry', maths: 'Maths', 'become-a-partner': 'Become a partner', 'one-to-one': 'One-to-one', 'small-group': 'Small group', tutors: 'Tutors' };
+const short = { index: 'Home', boards: 'Boards', cbse: 'CBSE', 'icse-isc': 'ICSE and ISC', uk: 'UK', physics: 'Physics', 'vce-physics': 'VCE Physics', 'hsc-physics': 'NSW HSC Physics', chemistry: 'Chemistry', maths: 'Maths', 'become-a-partner': 'Become a partner', 'one-to-one': 'One-to-one', 'small-group': 'Small group', tutors: 'Tutors' };
 makers.forEach((make, i) => { setPage(short[pages[i].id] ?? pages[i].title); pages[i] = make(); });
 const foot = footer();
 

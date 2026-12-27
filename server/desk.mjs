@@ -1,45 +1,35 @@
 // The coordinator's pages. Plain HTML forms, no browser script, nothing public.
-import { COURSES } from '../courses.mjs';
+import { COURSES, YEARS } from '../courses.mjs';
 import { MAX, MIN, PARTNER_STAGES } from './queue.mjs';
 import { ZONES, show } from './time.mjs';
 import * as write from './messages.mjs';
 import { rolls } from '../public/js/roll.js';
+import { button, counts, esc, page, pick, tick } from './shell.mjs';
+import { calendar } from './calendar.mjs';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+export { page };
+
 const times = (iso, zone) => {
   const rows = [...(zone ? [['Family', zone]] : []), ...Object.entries(ZONES)];
   return `<ul class="times">${rows.map(([k, z]) => `<li><b>${k}</b> ${esc(show(iso, z))}</li>`).join('')}</ul>`;
 };
-const button = (path, label, fields = '', quiet = false) => `<form method="post" action="${path}">${fields}<button${quiet ? ' class="quiet"' : ''}>${label}</button></form>`;
-const tick = (name, label) => `<label class="tick"><input type="checkbox" name="${name}" value="yes" required> ${label}</label>`;
-const options = (list) => list.map((x) => { const [v, t] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(v)}">${esc(t)}</option>`; }).join('');
-const pick = (name, label, list) => `<label>${label}<select name="${name}" required>${list.length > 1 ? '<option value="">Choose one</option>' : ''}${options(list)}</select></label>`;
 const mail = (title, text) => `<details class="mail"><summary>${title}</summary><textarea readonly rows="${Math.min(16, text.split('\n').length + 3)}" aria-label="${title}">${esc(text)}</textarea></details>`;
 const stage = { new: 'New', confirmed: 'Demo confirmed', attended: 'Demo attended', paid: 'First lesson paid', returned: 'Second lesson taken' };
 const partnerStage = { new: 'New', talking: 'In conversation', accepted: 'Accepted', declined: 'Declined' };
 const seat = { held: 'Held', accepted: 'Accepted', paid: 'Paid', payment_failed: 'Payment failed', waitlist: 'Waitlist', released: 'Released', refunded: 'Refunded', moved: 'Moved' };
 const groupState = { gathering: 'Gathering families', collecting: 'Collecting payment', running: 'Going ahead', cancelled: 'Cancelled' };
-const counts = (list) => `<div class="big">${list.map(([k, n]) => `<div><b>${rolls(n)}</b>${k}</div>`).join('')}</div>`;
 const log = (rows) => `<h2>History</h2><ul class="log">${rows.map((l) => `<li><time>${esc(show(l.at, ZONES.Sydney))}</time> ${esc(l.what.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, (t) => `${show(t, ZONES.Sydney)}`))}</li>`).join('')}</ul>`;
 
-const css = `*{box-sizing:border-box}body{margin:0;font:16px/1.5 Archivo,"Helvetica Neue",Arial,sans-serif;color:#141414;background:#fff}
-@font-face{font-family:Archivo;src:url(/fonts/archivo.woff2) format("woff2");font-weight:400 900}
-header{background:#141414;color:#fff}header>div,main{max-width:1080px;margin:auto;padding:14px 20px}header>div{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center}header b{margin-right:auto}
-header a,header button{color:#fff;font-weight:600;padding:10px 0}header a[aria-current]{text-decoration-thickness:3px;text-underline-offset:6px}header a:not([aria-current]){text-decoration:none}header form{margin:0}header button{background:none;border:0;font:inherit;font-weight:600;cursor:pointer;min-height:44px}
-main{padding-block:28px 80px}h1{font-size:32px;line-height:1.1;margin:0 0 18px;letter-spacing:-.02em}h2{font-size:21px;margin:34px 0 10px}p{margin:0 0 12px;max-width:68ch}ul{margin:0;padding:0;list-style:none}
-.box,table{background:#fff;border-radius:0}.box{padding:20px;margin-bottom:16px}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:11px 14px;border-bottom:1px solid #b9b9b9}th{font-size:14px}
-td form{display:inline-block;margin:0 6px 6px 0}form{margin:0 0 14px}label{display:block;font-weight:600;margin-bottom:12px}.tick{font-weight:400;display:flex;gap:10px;align-items:flex-start}.tick input{width:20px;height:20px;flex:none;margin-top:2px}
-input:not([type=checkbox]),select,textarea{display:block;width:100%;max-width:440px;min-height:44px;margin-top:4px;padding:9px 11px;border:1px solid #141414;border-radius:0;font:inherit;background:#fff;color:inherit}textarea{max-width:none}
-button{min-height:44px;padding:8px 18px;border:0;border-radius:0;background:#141414;color:#fff;font:inherit;font-weight:700;cursor:pointer}button.quiet{background:#ececec;color:#141414}:focus-visible{outline:3px solid #c4161c;outline-offset:2px}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:0 24px}.err{background:#fff;border:3px solid #c4161c;padding:14px 18px;border-radius:0;font-weight:600;margin-bottom:18px}.ok{background:#ececec;padding:14px 18px;border-radius:0;font-weight:600;margin-bottom:18px}
-.tag{display:inline-block;padding:1px 9px;border-radius:0;background:#ececec;font-size:14px;font-weight:600;white-space:nowrap}.tag.new,.tag.payment_failed{background:#ececec}.log li,.times li{padding:4px 0}.log time{color:#595959;font-size:14px;margin-right:8px}
-.mail{margin-bottom:12px}.mail summary{font-weight:600;cursor:pointer;padding:10px 0}.big{margin-bottom:18px;display:flex;flex-wrap:wrap;gap:16px 44px}.big b{display:block;font-size:44px;line-height:1.05;letter-spacing:-.03em}dl{display:grid;grid-template-columns:130px 1fr;gap:6px 12px;margin:0}dt{font-weight:600}dd{margin:0;overflow-wrap:anywhere;white-space:pre-line}`;
-
-export const page = (title, body, { here = '', error = '', done = '', open = true } = {}) => `<!DOCTYPE html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(title)} | Vector Classes desk</title><link rel="stylesheet" href="/roll.css"><style>${css}</style></head><body>
-<header><div><b>Vector Classes desk</b>${open ? `${[['/desk', 'Requests'], ['/desk/slots', 'Slots'], ['/desk/groups', 'Groups'], ['/desk/partners', 'Partners'], ['/desk/results', 'Results']].map(([u, t]) => `<a href="${u}"${here === t ? ' aria-current="page"' : ''}>${t}</a>`).join('')}<form method="post" action="/desk/logout"><button>Log out</button></form>` : ''}</div></header>
-<main><h1>${esc(title)}</h1>${error ? `<p class="err" role="alert">${esc(error)}</p>` : ''}${done ? `<p class="ok" role="status">${esc(done)}</p>` : ''}${body}</main></body></html>`;
-
 export const login = (error) => page('Log in', `<form method="post" action="/desk/login" class="box"><label>Desk key<input type="password" name="key" autocomplete="current-password" required autofocus></label><button>Log in</button></form>`, { error, open: false });
+
+/** Everyone's calendar, or one teacher's, with their key. */
+export function deskCalendar(q, tutors, params, opt = {}) {
+  const tutor = tutors.find((t) => t.id === params.tutor);
+  const extra = (e, s) => (!s ? (e.group ? `<p><a href="/desk/group/${e.group}">Open the group</a></p>` : e.kind === 'open' ? '<p><a href="/desk/slots">Open slots</a></p>' : '')
+    : `<p><a href="/desk/request/${s.id}">Open the family’s request</a></p>${e.kind === 'lesson' && e.state === 'planned' ? mail('Email: lesson time', write.lessonTime(q.request(s.id), e, tutors.find((t) => t.id === e.tutor)?.name ?? e.tutor)) : ''}`);
+  const foot = tutor ? `<section class="whole"><h2>${esc(tutor.name)}’s own login</h2><p>With this key ${esc(tutor.name)} can open /teacher, their own dashboard. They see their students’ first names, courses, lessons and work, never a family’s email.</p>${opt.key ? `<p class="ok" role="status">New key, shown once: <b>${esc(opt.key)}</b></p><p>Give it to them privately. We keep only a scrambled copy, so it can’t be looked up later.</p>` : button('/desk/calendar/key', q.hasKey(tutor.id) ? 'Replace the key' : 'Make a key', `<input type="hidden" name="who" value="${tutor.id}">${q.hasKey(tutor.id) ? tick('sure', 'The old key stops working at once.') : ''}`, true)}</section>` : '';
+  return calendar({ tutors, entries: q.entries(), students: q.students(), listed: q.students(tutor?.id), params, now: q.now(), base: '/desk/calendar', filled: opt.filled, extra, foot }, opt);
+}
 
 export function requests(q, opt) {
   const rows = q.all('SELECT * FROM requests ORDER BY closed IS NOT NULL, id DESC');
@@ -47,7 +37,7 @@ export function requests(q, opt) {
   return page('Requests', rows.length ? `${counts([['new', rows.filter((r) => r.stage === 'new' && !r.closed).length], ['open', rows.filter((r) => !r.closed).length], ['in all', rows.length]])}${table(rows)}` : '<p class="box">No requests yet.</p>', { here: 'Requests', ...opt });
 }
 
-export function request(q, id, tutors, retentionDays, opt) {
+export function request(q, id, tutors, retentionDays, opt = {}) {
   const r = q.request(id);
   const name = (t) => tutors.find((x) => x.id === t)?.name ?? t;
   const slot = q.get('SELECT * FROM slots WHERE request_id = ?', id);
@@ -70,7 +60,9 @@ export function request(q, id, tutors, retentionDays, opt) {
   const mails = slot ? mail('Email: demo confirmed', write.confirmed(r, slot, name(slot.tutor))) + mail('Email: demo moved', write.moved(r, slot, name(slot.tutor))) + mail('Note for the tutor (no names)', write.tutorNote(r, slot, ZONES.India)) : '';
   return page(r.name, `<div class="cols"><div><div class="box"><dl><dt>Status</dt><dd><span class="tag ${r.stage}">${r.closed ? `Closed: ${esc(r.closed)}` : stage[r.stage]}</span></dd><dt>Email</dt><dd>${esc(r.email)}</dd><dt>Filled in by</dt><dd>${esc(r.who)}</dd><dt>Course</dt><dd>${esc(r.course)}, ${esc(r.year)}</dd><dt>Tutor</dt><dd>${esc(r.tutor === 'any' ? 'No preference, or none on offer yet' : name(r.tutor) || 'Not chosen')}</dd><dt>Joining from</dt><dd>${esc(r.place)} (${esc(r.zone)})</dd><dt>Times that suit</dt><dd>${esc(r.times.map((t) => (/^\d{4}-.*Z$/.test(t) && !Number.isNaN(Date.parse(t)) ? show(t, r.zone) : t)).join('\n'))}</dd><dt>${r.kind === 'demo' ? 'Stuck on' : 'Topic'}</dt><dd>${esc(r.topic || 'Not given')}</dd>${r.advice ? `<dt>Recommended</dt><dd>${esc(r.advice)}</dd>` : ''}<dt>Admin time</dt><dd>${rolls(r.minutes)} minutes</dd></dl></div>
 ${slot ? `<div class="box"><b>Demo with ${esc(name(slot.tutor))}</b>${times(slot.starts, r.zone)}</div>` : ''}${mails}${log(q.history(`request:${id}`))}</div>
-<div>${act}<h2>Admin time</h2>${button(`${at}/minutes`, 'Add minutes', '<label>Minutes spent<input type="number" name="minutes" min="1" max="480" required></label>', true)}
+<div>${act}<h2>Student’s first name</h2><p>For the teacher’s calendar. Until you add one, it says “${esc(q.label({ ...r, student: '' }))}”.</p>${button(`${at}/student`, 'Save name', `<label>First name only<input name="student" maxlength="30" value="${esc(r.student)}"></label>`, true)}${r.closed ? '' : `<p><a href="/desk/calendar?student=${id}">See their schedule or add a lesson</a></p>`}
+${r.closed ? '' : `<h2>Student dashboard</h2>${opt.key ? `<p class="ok" role="status">New key, shown once: <b>${esc(opt.key)}</b></p><p>Send it to the family with the address of your site’s /student page. We keep only a scrambled copy.</p>` : button(`${at}/key`, q.hasStudentKey(id) ? 'Replace the key' : 'Make a key', q.hasStudentKey(id) ? tick('sure', 'The old key stops working at once.') : '', true)}`}
+<h2>Admin time</h2>${button(`${at}/minutes`, 'Add minutes', '<label>Minutes spent<input type="number" name="minutes" min="1" max="480" required></label>', true)}
 <h2>Delete</h2><p>Use this if the family asks${retentionDays ? `, or once ${retentionDays} days have passed without lessons` : ''}. It can’t be undone.</p>${button(`${at}/forget`, 'Delete their details', tick('sure', 'Delete this family’s details for good.'), true)}</div></div>`, { here: 'Requests', ...opt });
 }
 
@@ -87,7 +79,7 @@ export function groups(q, tutors, opt) {
   const rows = q.all('SELECT * FROM groups ORDER BY id DESC');
   const next = [1, 2, 3, 4].map((i) => `<label>Session ${i}<input type="datetime-local" name="starts" required></label>`).join('');
   return page('Groups', `${rows.length ? `<div class="scroll"><table><tr><th>Topic</th><th>Course</th><th>Seats taken</th><th>Status</th></tr>${rows.map((g) => `<tr><td><a href="/desk/group/${g.id}">${esc(g.topic)}</a></td><td>${esc(g.course)}, ${esc(g.year)}</td><td>${rolls(q.taken(g.id))} of ${MAX}</td><td><span class="tag">${groupState[g.state]}</span></td></tr>`).join('')}</table></div>` : '<p class="box">No groups yet.</p>'}
-<h2>Set up a group</h2><form method="post" action="/desk/groups" class="box"><div class="cols"><div><label>Topic<input name="topic" maxlength="80" required></label>${pick('course', 'Course', COURSES)}${pick('year', 'Year', ['Year 11', 'Year 12'])}${pick('tutor', 'Tutor', tutors.map((t) => [t.id, t.name]))}<label>Price, as families will read it<input name="price" maxlength="80" required></label></div><div>${next}${zonePick}</div></div><button>Set up group</button></form>`, { here: 'Groups', ...opt });
+<h2>Set up a group</h2><form method="post" action="/desk/groups" class="box"><div class="cols"><div><label>Topic<input name="topic" maxlength="80" required></label>${pick('course', 'Course', COURSES)}${pick('year', 'Class', YEARS)}${pick('tutor', 'Tutor', tutors.map((t) => [t.id, t.name]))}<label>Price, as families will read it<input name="price" maxlength="80" required></label></div><div>${next}${zonePick}</div></div><button>Set up group</button></form>`, { here: 'Groups', ...opt });
 }
 
 export function group(q, id, tutors, opt) {

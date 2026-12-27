@@ -43,11 +43,11 @@ const setup = () => {
   const family = (course, tutor = 'any') => q.addRequest({ kind: 'demo request', who: 'Parent or guardian', name: 'Dummy Parent', email: 'dummy@example.com', course, year: 'Year 12', tutor, place: 'VIC', timeZone: 'Australia/Melbourne', times: ['Sunday'] });
   return { q, family };
 };
-test('every course belongs to a subject, except “Another senior course”', () => {
+test('every course belongs to a subject, except “Another course”', () => {
   assert.equal(COURSES.length, new Set(COURSES).size);
-  assert.deepEqual(COURSES.filter((c) => !subjectOf(c)), ['Another senior course']);
+  assert.deepEqual(COURSES.filter((c) => !subjectOf(c)), ['Another course']);
   assert.equal(subjectOf('NSW Mathematics Extension 1').id, 'maths');
-  assert.ok(!teaches(tutors[0], 'VCE Chemistry')); assert.ok(teaches(tutors[0], 'Another senior course'));
+  assert.ok(!teaches(tutors[0], 'VCE Chemistry')); assert.ok(teaches(tutors[0], 'Another course'));
 });
 test('a family is never booked with a tutor who doesn’t take their subject', () => {
   const { q, family } = setup();
@@ -64,7 +64,7 @@ test('a family is never booked with a tutor who doesn’t take their subject', (
 test('emails name the family’s subject', () => {
   const r = { name: 'Dummy Parent', zone: 'Australia/Sydney' }; const slot = { starts: '2027-02-03T07:00:00.000Z', minutes: 50 };
   assert.match(confirmed({ ...r, course: 'VCE Mathematical Methods' }, slot, 'A'), /Your Maths demo/);
-  assert.match(confirmed({ ...r, course: 'Another senior course' }, slot, 'A'), /Your demo/);
+  assert.match(confirmed({ ...r, course: 'Another course' }, slot, 'A'), /Your demo/);
 });
 test('a rolling number still reads as the number', () => {
   const html = rolls('2,000');

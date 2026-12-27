@@ -13,6 +13,9 @@ import { dirname, extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import facts from '../site.facts.mjs';
 import * as desk from './desk.mjs';
+import { readParams, teacherLogin } from './calendar.mjs';
+import { Classroom, databaseStore } from './classroom.mjs';
+import { Portal, again, studentLogin } from './portal.mjs';
 import { Queue, Refused } from './queue.mjs';
 import { toUtc, validZone } from './time.mjs';
 
@@ -22,7 +25,10 @@ const hash = (s) => createHash('sha256').update(String(s)).digest();
 
 export function makeServer({ queue, dist = join(root, 'dist'), deskKey = '', allowedOrigin = '', trustProxy = false, retentionDays = 0, tutors = facts.tutors }) {
   if (deskKey && deskKey.length < 16) throw new Error('DESK_KEY must be at least 16 characters.');
-  const sessions = new Map(); // token -> expiry
+  const sessions = new Map(); // token -> { until, area, who: a tutor's id or a student's }
+  const portal = new Portal(new Classroom(databaseStore(queue.db), queue, () => queue.now()), queue, tutors, () => queue.now());
+  const newKey = () => randomBytes(16).toString('hex').match(/.{8}/g).join('-');
+  const signOut = (area, who) => { for (const [t, s] of sessions) if (s.area === area && s.who === who) sessions.delete(t); };
   const hits = new Map(); // "what ip" -> times
 
   const limited = (what, ip, max, minutes) => {
@@ -76,28 +82,40 @@ export function makeServer({ queue, dist = join(root, 'dist'), deskKey = '', all
         return json(404, { error: 'Not found.' });
       }
 
-      if (path === '/desk' || path.startsWith('/desk/')) {
-        if (!deskKey) return html(503, desk.page('The desk is off', '<p>Set DESK_KEY and restart the server to use it.</p>', { open: false }));
-        const token = req.headers.cookie?.match(/(?:^|; )desk=([a-f0-9]{64})/)?.[1];
-        const inside = token && sessions.get(token) > Date.now();
-        const cookie = (v, age) => `desk=${v}; Path=/desk; HttpOnly; SameSite=Strict; Max-Age=${age}${https ? '; Secure' : ''}`;
+      const area = ['desk', 'teacher', 'student'].find((a) => path === `/${a}` || path.startsWith(`/${a}/`));
+      if (area) {
+        const teacher = area === 'teacher';
+        const login = { desk: desk.login, teacher: teacherLogin, student: studentLogin }[area];
+        if (!deskKey && area === 'desk') return html(503, desk.page('The desk is off', '<p>Set DESK_KEY and restart the server to use it.</p>', { open: false }));
+        const token = req.headers.cookie?.match(new RegExp(`(?:^|; )${area}=([a-f0-9]{64})`))?.[1];
+        const session = token && sessions.get(token);
+        const live = session?.area === area && session.until > Date.now();
+        const me = !live || area === 'desk' ? null : teacher ? tutors.find((t) => t.id === session.who) : queue.student(session.who);
+        const inside = live && (area === 'desk' || me);
+        const cookie = (v, age) => `${area}=${v}; Path=/${area}; HttpOnly; SameSite=Strict; Max-Age=${age}${https ? '; Secure' : ''}`;
         let form = null;
         if (req.method === 'POST') {
           const origin = req.headers.origin;
-          if (!origin || new URL(origin).host !== req.headers.host) return html(403, desk.login('That form came from another site.'));
-          form = new URLSearchParams(await body(req, 20_000));
-        } else if (req.method !== 'GET') return html(405, desk.login());
+          if (!origin || new URL(origin).host !== req.headers.host) return html(403, login('That form came from another site.'));
+          form = new URLSearchParams(await body(req, 60_000));
+        } else if (req.method !== 'GET') return html(405, login());
 
-        if (path === '/desk/login' && form) {
-          if (limited('login', ip, 8, 15)) return html(429, desk.login('Too many tries. Wait 15 minutes.'));
-          if (!timingSafeEqual(hash(form.get('key') ?? ''), hash(deskKey))) return html(401, desk.login('That key isn’t right.'));
+        if (path === `/${area}/login` && form) {
+          if (limited('login', ip, 8, 15)) return html(429, login('Too many tries. Wait 15 minutes.'));
+          const key = form.get('key') ?? '';
+          const secret = hash(key).toString('hex');
+          const who = teacher ? queue.teacherWith(secret)?.id : area === 'student' ? queue.studentWith(secret)?.id : timingSafeEqual(hash(key), hash(deskKey)) && 'desk';
+          if (!who) return html(401, login('That key isn’t right.'));
           const fresh = randomBytes(32).toString('hex');
-          sessions.set(fresh, Date.now() + 8 * 36e5);
+          for (const [t, s] of sessions) if (s.until < Date.now()) sessions.delete(t);
+          sessions.set(fresh, { until: Date.now() + 8 * 36e5, area, who });
           res.setHeader('Set-Cookie', cookie(fresh, 8 * 3600));
-          return go('/desk');
+          return go(`/${area}`);
         }
-        if (!inside) return html(401, desk.login());
-        if (path === '/desk/logout' && form) { sessions.delete(token); res.setHeader('Set-Cookie', cookie('', 0)); return go('/desk'); }
+        if (!inside) return html(401, login());
+        if (path === `/${area}/logout` && form) { sessions.delete(token); res.setHeader('Set-Cookie', cookie('', 0)); return go(`/${area}`); }
+        if (area !== 'desk') return portalPage(area, me, path.split('/').slice(2).filter(Boolean), form, url, html, go);
+        if (path === '/desk/calendar' || path.startsWith('/desk/calendar/')) return deskCalendar(path.split('/')[3], form, url, html, go);
         return deskPage(path, form, url, html, go);
       }
 
@@ -114,6 +132,46 @@ export function makeServer({ queue, dist = join(root, 'dist'), deskKey = '', all
       return json(500, { error: 'Something went wrong here.' });
     }
   });
+
+  /** A teacher's or a student's dashboard. They only ever see and change their own. */
+  function portalPage(area, me, path, form, url, html, go) {
+    const view = (p, params, opt) => portal[area](me, p, params, opt);
+    try {
+      if (!form) return html(200, view(path, url.searchParams, { done: url.searchParams.has('saved') ? 'Saved.' : '' }));
+      const to = portal[`${area}Does`](me, path, form);
+      return go(`${to}${to.includes('?') ? '&' : '?'}saved=1`);
+    } catch (e) {
+      if (!(e instanceof Refused)) throw e;
+      try {
+        if (!form) return html(404, view([], new URLSearchParams(), { error: e.message }));
+        const back = again(path, form);
+        if (back.item) back.params.set('item', back.item);
+        return html(409, view(back.path, back.params, { error: e.message, filled: back.filled }));
+      } catch { return html(409, view([], new URLSearchParams(), { error: e.message })); }
+    }
+  }
+
+  function deskCalendar(action, form, url, html, go) {
+    const params = form ? new URLSearchParams(form.get('back') ?? '') : url.searchParams;
+    const view = (opt, at = readParams(params, queue.now())) => desk.deskCalendar(queue, tutors, at, opt);
+    if (!form) return action ? html(404, view({ error: 'That page isn’t here.' })) : html(200, view({ done: url.searchParams.has('saved') ? 'Saved.' : '' }));
+    try {
+      if (action === 'key') {
+        const tutor = tutors.find((t) => t.id === form.get('who'));
+        if (!tutor || (queue.hasKey(tutor.id) && form.get('sure') !== 'yes')) throw new Refused('Tick the box to replace the key.');
+        const key = newKey();
+        queue.setTeacherKey(tutor.id, hash(key).toString('hex'));
+        signOut('teacher', tutor.id);
+        return html(200, view({ key }, { ...readParams(params, queue.now()), tutor: tutor.id }));
+      }
+      return go(`${portal.calendarDoes(null, action, form, '/desk/calendar')}&saved=1`);
+    } catch (e) {
+      if (!(e instanceof Refused)) throw e;
+      const back = again(['calendar', action], form);
+      if (back.item) params.set('item', back.item);
+      return html(409, view({ error: e.message, filled: back.filled }));
+    }
+  }
 
   function deskPage(path, form, url, html, go) {
     const [, , area, idText, action] = path.split('/');
@@ -142,6 +200,8 @@ export function makeServer({ queue, dist = join(root, 'dist'), deskKey = '', all
         close: () => queue.close(id, form.get('reason')),
         minutes: () => queue.addMinutes(id, n('minutes')),
         offer: () => { queue.offer(n('group'), id); return `/desk/group/${n('group')}`; },
+        key: () => { if (queue.hasStudentKey(id) && !yes('sure')) throw new Refused('Tick the box to replace the key.'); const key = newKey(); queue.setStudentKey(id, hash(key).toString('hex')); signOut('student', id); return { key }; },
+        student: () => queue.setStudent(id, form.get('student') ?? ''),
         forget: () => { if (!yes('sure')) throw new Refused('Tick the box to delete.'); queue.forget(id); return '/desk'; },
       },
       slots: { remove: () => queue.removeSlot(id) },
@@ -161,6 +221,7 @@ export function makeServer({ queue, dist = join(root, 'dist'), deskKey = '', all
       else if (area === 'groups' && !idText) to = `/desk/group/${queue.addGroup({ topic: form.get('topic')?.trim().slice(0, 80), course: form.get('course'), year: form.get('year'), tutor: tutors.find((t) => t.id === form.get('tutor'))?.id, price: form.get('price')?.trim().slice(0, 80), starts: when('starts') })}`;
       else if (Object.hasOwn(does, area ?? '') && Object.hasOwn(does[area], action ?? '')) to = does[area][action]();
       else throw new Refused('That page isn’t here.');
+      if (to?.key) return html(200, view({ key: to.key }));
       if (typeof to !== 'string') to = { request: `/desk/request/${id}`, partner: `/desk/partner/${id}`, slots: '/desk/slots', group: `/desk/group/${id}` }[area] ?? `/desk/group/${area === 'seat' ? queue.seat(id).group_id : queue.get('SELECT group_id g FROM sessions WHERE id = ?', id).g}`;
       return go(`${to}?saved`);
     } catch (e) {

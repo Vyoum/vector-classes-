@@ -53,7 +53,7 @@ export const part = (letter, marks, ask, answer, margin = '') => `<div class="pa
 export const section = (letter, name) => `<h2 class="sec">Section ${letter}: ${name}</h2>`;
 export const example = '<p class="fine">We wrote this example to show how a tutor marks. It isn’t a real student’s work.</p>';
 
-const nav = [['physics', 'Physics'], ['chemistry', 'Chemistry'], ['maths', 'Maths'], ['one-to-one', 'One-to-one'], ['small-group', 'Small group'], ['tutors', 'Tutors'], ['how-to-book', 'How to book'], ['login', 'Login']];
+const nav = [['boards', 'Boards'], ['physics', 'Physics'], ['chemistry', 'Chemistry'], ['maths', 'Maths'], ['one-to-one', 'One-to-one'], ['small-group', 'Small group'], ['tutors', 'Tutors'], ['how-to-book', 'How to book'], ['login', 'Login']];
 
 const logo = '<svg viewBox="0 0 30 26" width="30" height="26" aria-hidden="true"><path d="M3 3L13 23L24.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M28.5 .8L26.6 9.6L21 5.7Z" fill="currentColor"/></svg>';
 
@@ -75,8 +75,8 @@ export const footer = () => {
   setPage('Footer');
   return `<footer>
   <p class="end">End of page</p>
-  <nav aria-label="More pages"><a href="vce-physics.html">VCE Physics</a><a href="hsc-physics.html">NSW HSC Physics</a><a href="chemistry.html">Chemistry</a><a href="maths.html">Maths</a><a href="one-to-one.html">One-to-one</a><a href="small-group.html">Small group</a><a href="tutors.html">Tutors</a><a href="how-to-book.html">How to book</a><a href="become-a-partner.html">Become a partner</a><a href="login.html">Login</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a></nav>
-  <p class="fine">Business name ${fact('business.legalName', 'Business name')}, ABN ${fact('business.abn', 'ABN')}, email ${fact('contact.email', 'Contact email')}. Vector Classes is independent and isn’t endorsed by the VCAA or NESA. VCE is a registered trademark of the VCAA.</p>
+  <nav aria-label="More pages"><a href="cbse.html">CBSE</a><a href="icse-isc.html">ICSE and ISC</a><a href="uk.html">UK GCSE and A level</a><a href="vce-physics.html">VCE Physics</a><a href="hsc-physics.html">NSW HSC Physics</a><a href="chemistry.html">Chemistry</a><a href="maths.html">Maths</a><a href="one-to-one.html">One-to-one</a><a href="small-group.html">Small group</a><a href="tutors.html">Tutors</a><a href="how-to-book.html">How to book</a><a href="become-a-partner.html">Become a partner</a><a href="login.html">Login</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a></nav>
+  <p class="fine">Business name ${fact('business.legalName', 'Business name')}, ABN ${fact('business.abn', 'ABN')}, email ${fact('contact.email', 'Contact email')}. Vector Classes is independent and isn’t endorsed by CBSE, the CISCE, any UK exam board, the VCAA or NESA. VCE is a registered trademark of the VCAA.</p>
 </footer>`;
 };
 

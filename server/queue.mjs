@@ -2,21 +2,21 @@
 // database's own constraints: one family per slot, five seats per group, nothing
 // confirmed or switched without a person deciding it.
 import { DatabaseSync } from 'node:sqlite';
-import { COURSES, subjects, teaches } from '../courses.mjs';
-import { validZone } from './time.mjs';
+import { COURSES, subjects, teaches, yearsOf } from '../courses.mjs';
+import { Refused, need, text } from './refused.mjs';
+import { validZone, weekly } from './time.mjs';
+
+export { Refused };
 
 export const MIN = 3;
 export const MAX = 5;
 export const LESSON = 50; // minutes
 export const STAGES = ['new', 'confirmed', 'attended', 'paid', 'returned'];
 
-export class Refused extends Error {}
-const need = (ok, message) => { if (!ok) throw new Refused(message); };
 
 export const PARTNER_STAGES = ['new', 'talking', 'accepted', 'declined'];
 const SEATED = `state IN ('held','accepted','paid','payment_failed')`;
 
-const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(v);
 
 /** Check an entry from the public form. Returns only the fields we keep. */
@@ -33,7 +33,7 @@ export function cleanRequest(d) {
   need(r.name, 'Enter your name.');
   need(isEmail(r.email), 'Check the email address.');
   need(COURSES.includes(r.course), 'Choose the course.');
-  need(['Year 11', 'Year 12'].includes(r.year), 'Choose the year level.');
+  need(yearsOf(r.course).includes(r.year), 'Choose a class that takes that course.');
   need(validZone(r.zone), 'Choose where the student will join from.');
   need(r.times.length, 'Tick at least one time.');
   need(r.kind === 'demo' || r.topic, 'Tell us which topic would help.');
@@ -93,7 +93,14 @@ export class Queue {
         id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, base TEXT NOT NULL, subjects TEXT NOT NULL,
         quals TEXT NOT NULL, taught TEXT NOT NULL, wwcc TEXT NOT NULL, link TEXT, more TEXT, note TEXT NOT NULL DEFAULT '',
         stage TEXT NOT NULL DEFAULT 'new', created TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS events (
+        id INTEGER PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('lesson','meeting')), tutor TEXT NOT NULL,
+        request_id INTEGER REFERENCES requests(id) ON DELETE CASCADE, title TEXT NOT NULL DEFAULT '', starts TEXT NOT NULL,
+        minutes INTEGER NOT NULL, series INTEGER, state TEXT NOT NULL DEFAULT 'planned', created TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS teachers (tutor TEXT PRIMARY KEY, key TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS families (request_id INTEGER PRIMARY KEY REFERENCES requests(id) ON DELETE CASCADE, key TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS log (id INTEGER PRIMARY KEY, at TEXT NOT NULL, about TEXT NOT NULL, what TEXT NOT NULL);`);
+    if (!this.all('PRAGMA table_info(requests)').some((c) => c.name === 'student')) this.db.exec(`ALTER TABLE requests ADD COLUMN student TEXT NOT NULL DEFAULT ''`);
   }
 
   /* Plumbing */
@@ -139,7 +146,8 @@ export class Queue {
     const hits = (rows, mins) => rows.some((x) => Date.parse(x.starts) < b && Date.parse(x.starts) + (x.minutes ?? mins) * 6e4 > a);
     return hits(this.all('SELECT starts, minutes FROM slots WHERE tutor = ? AND id IS NOT ?', tutor, ignore.slot ?? null))
       || hits(this.all(`SELECT s.starts FROM sessions s JOIN groups g ON g.id = s.group_id
-          WHERE g.tutor = ? AND s.state = 'planned' AND g.state <> 'cancelled' AND s.id IS NOT ?`, tutor, ignore.session ?? null), LESSON);
+          WHERE g.tutor = ? AND s.state = 'planned' AND g.state <> 'cancelled' AND s.id IS NOT ?`, tutor, ignore.session ?? null), LESSON)
+      || hits(this.all(`SELECT starts, minutes FROM events WHERE tutor = ? AND state = 'planned' AND id IS NOT ?`, tutor, ignore.event ?? null));
   }
 
   addSlot(tutor, starts, minutes = LESSON) {
@@ -210,6 +218,7 @@ export class Queue {
       need(['not a fit', 'no reply', 'did not attend', 'family declined'].includes(reason), 'Choose a reason.');
       need(!this.request(id).closed, 'This request is already closed.');
       this.run('UPDATE slots SET request_id = NULL WHERE request_id = ? AND starts > ?', id, this.iso());
+      this.run(`UPDATE events SET state = 'cancelled' WHERE request_id = ? AND starts > ?`, id, this.iso());
       this.run('UPDATE requests SET closed = ? WHERE id = ?', reason, id);
       this.note(`request:${id}`, `Closed: ${reason}.`);
     });
@@ -229,14 +238,14 @@ export class Queue {
     });
   }
   stale(days) {
-    return this.all(`SELECT id FROM requests WHERE created < ? AND stage NOT IN ('paid','returned') AND id NOT IN (SELECT request_id FROM seats WHERE state IN ('held','accepted','paid','payment_failed','waitlist'))`, this.iso(-24 * days)).map((r) => r.id);
+    return this.all(`SELECT id FROM requests WHERE created < ? AND stage NOT IN ('paid','returned') AND id NOT IN (SELECT request_id FROM seats WHERE state IN ('held','accepted','paid','payment_failed','waitlist')) AND id NOT IN (SELECT request_id FROM events WHERE kind = 'lesson' AND request_id IS NOT NULL)`, this.iso(-24 * days)).map((r) => r.id);
   }
 
   /* Groups */
   addGroup({ topic, course, year, tutor, price, starts }) {
     return this.tx(() => {
       need(topic && tutor && price, 'Fill in the topic, tutor and price.');
-      need(COURSES.includes(course) && ['Year 11', 'Year 12'].includes(year), 'Choose the course and year.');
+      need(COURSES.includes(course) && yearsOf(course).includes(year), 'Choose a class that takes that course.');
       need(this.takes(tutor, course), 'That tutor doesn’t take this subject.');
       need(starts.length === 4 && new Set(starts).size === 4, 'Set all four dates.');
       const id = Number(this.run('INSERT INTO groups (topic, course, year, tutor, price, created) VALUES (?,?,?,?,?,?)', topic, course, year, tutor, price, this.iso()).lastInsertRowid);
@@ -399,6 +408,111 @@ export class Queue {
     });
   }
 
+  /* The calendar: one-to-one lessons and meetings, beside the demos and groups above */
+
+  /** What the tutor calls the student. The website never asks for it, so it starts as "Priya’s student". */
+  label(r) { return r.student || (r.who === 'Parent or guardian' ? `${r.name}’s student` : r.name); }
+  setStudent(id, name) { this.request(id); this.run('UPDATE requests SET student = ? WHERE id = ?', text(name, 30), id); }
+
+  /** Everything with a time on it, in one shape. `people` are the request ids it involves. */
+  entries() {
+    const people = {};
+    const label = Object.fromEntries(this.all('SELECT id, who, name, student FROM requests').map((r) => [r.id, this.label(r)]));
+    for (const s of this.all(`SELECT group_id, request_id FROM seats WHERE state IN ('accepted','paid','payment_failed')`)) (people[s.group_id] ??= []).push(s.request_id);
+    return [
+      ...this.all('SELECT * FROM slots').filter((s) => s.request_id || s.starts > this.iso()).map((s) => ({ key: `slot-${s.id}`, kind: s.request_id ? 'demo' : 'open', tutor: s.tutor, starts: s.starts, minutes: s.minutes, title: '', people: s.request_id ? [s.request_id] : [], state: 'planned' })),
+      ...this.all(`SELECT s.*, g.topic, g.tutor, g.state gs FROM sessions s JOIN groups g ON g.id = s.group_id WHERE g.state <> 'cancelled'`).map((s) => ({ key: `session-${s.id}`, kind: 'group', tutor: s.tutor, starts: s.starts, minutes: LESSON, title: s.topic, group: s.group_id, people: people[s.group_id] ?? [], state: s.state === 'planned' && s.gs !== 'running' ? 'unsure' : s.state })),
+      ...this.all('SELECT * FROM events').map((e) => ({ key: `event-${e.id}`, kind: e.kind, tutor: e.tutor, starts: e.starts, minutes: e.minutes, title: e.title, people: e.request_id ? [e.request_id] : [], series: e.series, state: e.state })),
+    ].map((e) => ({ ...e, names: e.people.map((id) => label[id]) })).sort((a, b) => a.starts.localeCompare(b.starts));
+  }
+  /** The students a tutor has a demo, group seat, lesson or meeting with. All of them if no tutor is given. */
+  students(tutor) {
+    const mine = new Set(this.entries().filter((e) => !tutor || e.tutor === tutor).flatMap((e) => e.people));
+    return this.all('SELECT * FROM requests WHERE closed IS NULL').filter((r) => !tutor || mine.has(r.id))
+      .map((r) => ({ id: r.id, name: this.label(r), course: r.course, year: r.year, zone: r.zone, topic: r.topic }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+  /** The whole run of dates is free for the tutor and the student, or none of it is booked. */
+  free(tutor, requestId, starts, minutes, ignore) {
+    need(Number.isInteger(minutes) && minutes >= 10 && minutes <= 180, 'Choose between 10 and 180 minutes.');
+    const theirs = requestId ? this.entries().filter((e) => e.people.includes(requestId) && e.state !== 'cancelled' && e.key !== `event-${ignore}`) : [];
+    for (const s of starts) {
+      need(s > this.iso(), 'That time has passed.');
+      const where = starts.length > 1 ? ` on ${s}` : '';
+      need(!this.clash(tutor, s, minutes, { event: ignore }), `That overlaps something already on the calendar${where}.`);
+      need(!theirs.some((e) => Date.parse(e.starts) < Date.parse(s) + minutes * 6e4 && Date.parse(e.starts) + e.minutes * 6e4 > Date.parse(s)), `The student already has something then${where}.`);
+    }
+  }
+  /** Add a one-to-one lesson or a meeting, once or weekly at the same time on the student's clock. */
+  addEvent({ kind, tutor, student, title, starts, minutes, weeks = 1, zone }, { agreed } = {}) {
+    return this.tx(() => {
+      need(['lesson', 'meeting'].includes(kind), 'Choose a lesson or a meeting.');
+      need(tutor, 'Choose the tutor.');
+      need(kind === 'meeting' || student, 'Choose the student for the lesson.');
+      const about = text(title, 80);
+      need(kind === 'lesson' || about, 'Say what the meeting is about.');
+      need(Number.isInteger(weeks) && weeks >= 1 && weeks <= 12, 'Repeat for up to 12 weeks.');
+      const r = student ? this.request(student) : null;
+      if (r) {
+        need(!r.closed, 'That request is closed.');
+        need(kind === 'meeting' || this.takes(tutor, r.course), 'That tutor doesn’t take this subject.');
+        need(agreed === true, 'The family has to agree to the time first.');
+      }
+      let all;
+      try { all = weekly(starts, weeks, r?.zone ?? zone); } catch (e) { throw new Refused(e.message); }
+      this.free(tutor, r?.id, all, minutes);
+      const ids = all.map((s) => Number(this.run('INSERT INTO events (kind, tutor, request_id, title, starts, minutes, created) VALUES (?,?,?,?,?,?,?)', kind, tutor, r?.id ?? null, about, s, minutes, this.iso()).lastInsertRowid));
+      if (ids.length > 1) for (const id of ids) this.run('UPDATE events SET series = ? WHERE id = ?', ids[0], id);
+      if (r) this.note(`request:${r.id}`, `${kind === 'lesson' ? 'Lesson' : 'Meeting'} added for ${all[0]}${weeks > 1 ? `, weekly for ${weeks} weeks` : ''}.`);
+      return ids[0];
+    });
+  }
+  /** Pass `tutor` when a teacher is asking, so they can only change their own. */
+  event(id, tutor) {
+    const e = this.get('SELECT * FROM events WHERE id = ?', id);
+    need(e && (!tutor || e.tutor === tutor), 'That isn’t on this calendar.');
+    need(e.state === 'planned', 'That’s already cancelled.');
+    need(e.starts > this.iso(), 'That has already happened.');
+    return e;
+  }
+  moveEvent(id, starts, { agreed, tutor } = {}) {
+    return this.tx(() => {
+      const e = this.event(id, tutor);
+      need(!e.request_id || agreed === true, 'The family has to agree to the new time first.');
+      this.free(e.tutor, e.request_id, [starts], e.minutes, id);
+      this.run('UPDATE events SET starts = ? WHERE id = ?', starts, id);
+      if (e.request_id) this.note(`request:${e.request_id}`, `${e.kind === 'lesson' ? 'Lesson' : 'Meeting'} moved from ${e.starts} to ${starts}. The family agreed.`);
+    });
+  }
+  /** Cancel one, or it and every later one in its weekly run. Returns how many. */
+  cancelEvent(id, { later = false, told, tutor } = {}) {
+    return this.tx(() => {
+      const e = this.event(id, tutor);
+      need(!e.request_id || told === true, 'Tell the family first, then tick the box.');
+      const n = Number(later && e.series
+        ? this.run(`UPDATE events SET state = 'cancelled' WHERE series = ? AND starts >= ? AND state = 'planned'`, e.series, e.starts).changes
+        : this.run(`UPDATE events SET state = 'cancelled' WHERE id = ?`, id).changes);
+      if (e.request_id) this.note(`request:${e.request_id}`, `${e.kind === 'lesson' ? 'Lesson' : 'Meeting'} on ${e.starts} cancelled${n > 1 ? `, with ${n - 1} after it` : ''}.`);
+      return n;
+    });
+  }
+
+  /* Each teacher's and family's own key. Only its hash is kept, so a lost key is replaced, never looked up. */
+  setTeacherKey(tutor, hash) {
+    need(this.tutors.some((t) => t.id === tutor), 'Choose the tutor.');
+    this.run('INSERT INTO teachers (tutor, key) VALUES (?,?) ON CONFLICT (tutor) DO UPDATE SET key = excluded.key', tutor, hash);
+  }
+  teacherWith(hash) { const t = this.get('SELECT tutor FROM teachers WHERE key = ?', hash)?.tutor; return this.tutors.find((x) => x.id === t) ?? null; }
+  setStudentKey(id, hash) {
+    need(!this.request(id).closed, 'That request is closed.');
+    this.run('INSERT INTO families (request_id, key) VALUES (?,?) ON CONFLICT (request_id) DO UPDATE SET key = excluded.key', id, hash);
+  }
+  /** One student, as their own dashboard knows them. Closing the request shuts it. */
+  student(id) { return this.students().find((s) => s.id === id) ?? null; }
+  studentWith(hash) { return this.student(this.get('SELECT request_id id FROM families WHERE key = ?', hash)?.id); }
+  hasStudentKey(id) { return !!this.get('SELECT 1 FROM families WHERE request_id = ?', id); }
+  hasKey(tutor) { return !!this.get('SELECT 1 FROM teachers WHERE tutor = ?', tutor); }
+
   /* Teachers who've applied to become a partner */
   addPartner(input) {
     const p = cleanPartner(input);
@@ -430,6 +544,7 @@ export class Queue {
     const busy = [
       ...this.all('SELECT tutor, starts, minutes FROM slots WHERE request_id IS NOT NULL'),
       ...this.all(`SELECT g.tutor, s.starts, ${LESSON} minutes FROM sessions s JOIN groups g ON g.id = s.group_id WHERE s.state = 'planned' AND g.state <> 'cancelled'`),
+      ...this.all(`SELECT tutor, starts, minutes FROM events WHERE state = 'planned'`),
     ].sort((a, b) => a.starts.localeCompare(b.starts));
     let n = 0;
     busy.forEach((x, i) => { for (const y of busy.slice(i + 1)) if (x.tutor === y.tutor && Date.parse(y.starts) < Date.parse(x.starts) + x.minutes * 6e4) n++; });

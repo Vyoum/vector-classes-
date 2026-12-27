@@ -1,6 +1,6 @@
 // One form, two uses: a demo request and the no-charge small-group interest list.
 import facts from '../site.facts.mjs';
-import { subjects, OTHER } from '../courses.mjs';
+import { boards, subjects, OTHER, YEARS } from '../courses.mjs';
 import { esc } from './layout.mjs';
 
 const field = (id, label, control, hint = '') => `<div class="field" data-field="${id}">
@@ -18,11 +18,12 @@ const select = (id, name, options, hint) =>
   `<select id="${id}" name="${name}" aria-describedby="${hint ? `${id}-hint ` : ''}${id}-err"><option value="">Choose one</option>${options.map(([v, t, tz]) => `<option value="${v}"${tz ? ` data-tz="${tz}"` : ''}>${t}</option>`).join('')}</select>`;
 
 const places = [
+  ['IN', 'India', 'Asia/Kolkata'], ['UK', 'United Kingdom', 'Europe/London'],
   ['VIC', 'Victoria', 'Australia/Melbourne'], ['NSW', 'New South Wales', 'Australia/Sydney'],
   ['ACT', 'Australian Capital Territory', 'Australia/Sydney'], ['QLD', 'Queensland', 'Australia/Brisbane'],
   ['SA', 'South Australia', 'Australia/Adelaide'], ['WA', 'Western Australia', 'Australia/Perth'],
   ['TAS', 'Tasmania', 'Australia/Hobart'], ['NT', 'Northern Territory', 'Australia/Darwin'],
-  ['Other', 'Outside Australia', 'local'],
+  ['Other', 'Somewhere else', 'local'],
 ];
 
 const times = [
@@ -30,7 +31,7 @@ const times = [
   ['Saturday morning', 'sat1'], ['Saturday afternoon', 'sat2'], ['Sunday', 'sun'],
 ];
 
-const courseSelect = (id) => `<select id="${id}" name="course" aria-describedby="${id}-err"><option value="">Choose one</option>${subjects.map((s) => `<optgroup label="${s.name}">${s.courses.map((c) => `<option value="${c}" data-subject="${s.id}">${c}</option>`).join('')}</optgroup>`).join('')}<option value="${OTHER}">${OTHER}</option></select>`;
+const courseSelect = (id) => `<select id="${id}" name="course" aria-describedby="${id}-err"><option value="">Choose one</option>${boards.map((b) => `<optgroup label="${b.name}">${b.courses.map(([c, s, years]) => `<option value="${c}" data-subject="${s}" data-years="${years.join('|')}">${c}</option>`).join('')}</optgroup>`).join('')}<option value="${OTHER}">${OTHER}</option></select>`;
 
 const trap = (p) => `<div class="trap" aria-hidden="true"><label for="${p}-website">Leave this empty</label><input id="${p}-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>`;
 const agree = (p, text) => `<div class="field" data-field="${p}-ok"><label class="opt" for="${p}-ok"><input type="checkbox" id="${p}-ok" name="ok" aria-describedby="${p}-ok-err"><span>I’ve read the <a href="privacy.html">privacy page</a> and ${text}</span></label><p class="err" id="${p}-ok-err" hidden></p></div>`;
@@ -53,8 +54,8 @@ ${nameAndEmail(p)}
 ${group(`${p}-subjects`, 'What would you teach?', subjects.map((s) => pick('checkbox', `${p}-s-${s.id}`, 'subjects', s.name, s.name)).join(''), 'Tick all that apply.')}
 ${field(`${p}-base`, 'Where do you teach from?', `<input id="${p}-base" name="base" type="text" maxlength="80" aria-describedby="${p}-base-hint ${p}-base-err">`, 'City and country, so we can work out the time difference.')}
 ${area('quals', 'Your qualifications', 3, 'Degrees and any teaching qualification or registration. No registration numbers, please.')}
-${area('taught', 'What have you taught?', 4, 'Courses, year levels and roughly how long. Say if you’ve taught VCE or the HSC. Leave out students’ names.')}
-${group(`${p}-check`, 'Do you hold a current Australian Working with Children Check?', ['Yes', 'I’ve applied', 'Not yet'].map((t, i) => pick('radio', `${p}-c-${i}`, 'check', t, t)).join(''), 'Tick one. The name of the check varies by state.')}
+${area('taught', 'What have you taught?', 4, 'Boards, classes and roughly how long, such as CBSE Class 12 for five years. Leave out students’ names.')}
+${group(`${p}-check`, 'Do you hold a current Working with Children Check?', ['Yes', 'I’ve applied', 'Not yet'].map((t, i) => pick('radio', `${p}-c-${i}`, 'check', t, t)).join(''), 'Tick one. It has different names, such as a DBS check in the UK or a WWCC in Australia.')}
 ${field(`${p}-link`, 'A link we can look at <small>Optional</small>', `<input id="${p}-link" name="link" type="text" inputmode="url" maxlength="200" aria-describedby="${p}-link-hint ${p}-link-err">`, 'A teaching profile or a sample lesson.')}
 ${area('topic', 'Anything else? <small>Optional</small>', 3, 'The times you could teach, or how you’d explain one hard idea.')}
 ${trap(p)}
@@ -79,7 +80,7 @@ ${group(`${p}-who`, 'Who is filling this in?',
 ${nameAndEmail(p)}
 <div class="pair">
 ${field(`${p}-course`, 'Course', courseSelect(`${p}-course`))}
-${field(`${p}-year`, 'Year level', select(`${p}-year`, 'year', [['Year 11', 'Year 11'], ['Year 12', 'Year 12']]))}
+${field(`${p}-year`, 'Class', select(`${p}-year`, 'year', YEARS.map((y) => [y, y])))}
 </div>
 <div class="pair">
 ${demo ? field(`${p}-tutor`, 'Tutor', `<select id="${p}-tutor" name="tutor" aria-describedby="${p}-tutor-err" data-tutors="${esc(JSON.stringify(tutors))}"><option value="">Choose the course first</option></select>`) : ''}

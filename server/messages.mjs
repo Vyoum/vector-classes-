@@ -18,6 +18,12 @@ Your demo with ${tutor} has moved, as agreed. The new time is ${show(slot.starts
 export const tutorNote = (r, slot, zone) => `Demo: ${show(slot.starts, zone)}, ${slot.minutes} minutes.
 ${r.course}, ${r.year}. ${r.topic ? `Stuck on: ${r.topic}` : 'No question sent yet.'}`;
 
+export const lessonTime = (r, lesson, tutor) => `Hi ${first(r.name)},
+
+The lesson with ${tutor} is set for ${show(lesson.starts, r.zone)}. It runs for ${lesson.minutes} minutes.
+
+I'll send the video link before it starts. If the time stops working, reply here and we'll find another.${sign}`;
+
 export const seatOffer = (r, g, sessions, seat, tutor) => `Hi ${first(r.name)},
 
 A small group on ${g.topic} (${g.course}, ${g.year}) could suit you. The tutor is ${tutor}, and the price is ${g.price}. The four sessions are:
@@ -46,7 +52,7 @@ export const partnerTalk = (p) => `Hi ${first(p.name)},
 
 Thanks for applying to teach ${p.subjects.replace(/, ([^,]*)$/, ' and $1')} with Vector Classes. I'd like to hear more about how you teach.
 
-Could you send me two or three times for a short call, with your time zone? Please have one idea ready that you'd explain to a Year 11 or 12 student.${sign}`;
+Could you send me two or three times for a short call, with your time zone? Please have one idea ready that you'd explain to a student in Class 11 or 12.${sign}`;
 
 export const partnerNo = (p) => `Hi ${first(p.name)},
 
