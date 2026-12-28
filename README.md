@@ -46,6 +46,10 @@ Live video, recordings and files stay in the services you already use (Zoom, Mee
 4. Set `api`, a long random `DESK_KEY`, `TRUST_PROXY=1` if the host puts a proxy in front, and `RETENTION_DAYS` to match the privacy page. Serve it over HTTPS and back up the data file somewhere private.
 5. Run `npm run build:live`, then work through `docs/dry-run.md` on the real address with made-up families.
 
+## On Vercel
+
+`vercel.json` tells Vercel to run `npm run build` and serve `dist/`. Without it, Vercel serves `public/`, which has no home page, and shows a 404. Vercel can host the website only. The queue, desk and dashboards need the kind of host in step 3 above, so the forms send nothing until that exists. For the final site, change the build command to `npm run build:live`.
+
 ## What the queue does and doesn't do
 
 - One family per slot, five seats per group, and no overlapping times for a tutor. The database enforces the first two itself.
